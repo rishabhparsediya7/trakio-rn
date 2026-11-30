@@ -107,7 +107,6 @@ const App = () => {
       setUserId(userId);
       if (userId) {
         socket.connect();
-        socket.emit('register', userId);
       }
     }
     init();

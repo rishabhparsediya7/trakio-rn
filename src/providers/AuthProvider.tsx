@@ -304,8 +304,6 @@ export default function AuthProvider({children}: PropsWithChildren) {
       if (!socket.connected) {
         socket.connect();
       }
-      socket.emit('register', user.userId);
-      console.log('🔌 Socket connected and registered for user:', user.userId);
 
       // Register for push notifications
       registerForNotifications(user.userId);
