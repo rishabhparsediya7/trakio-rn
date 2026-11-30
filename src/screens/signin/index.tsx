@@ -24,9 +24,8 @@ import {googleSignIn} from './googleSigninUtil';
 const SignInScreen = ({navigation}) => {
   const {signInWithGoogle} = useAuth();
   const [signInForm, setSignInForm] = useState({
-    email:
-      process.env.ENV === 'development' ? 'parsediyarishabh@gmail.com' : '',
-    password: process.env.ENV === 'development' ? 'Rishabh@12' : '',
+    email: '',
+    password: '',
   });
   const [error, setError] = useState('');
   const [secureText, setSecureText] = useState(true);
