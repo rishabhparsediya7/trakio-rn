@@ -46,6 +46,14 @@ const SignInScreen = ({navigation}) => {
         email: signInForm.email,
         password: signInForm.password,
       });
+      if (response?.code === 'EMAIL_NOT_VERIFIED') {
+        Toast.show({type: 'info', text1: response.message});
+        navigation.navigate('OTPVerification', {
+          email: response.email,
+          signupToken: response.signupToken,
+        });
+        return;
+      }
       if (!response.success) {
         Toast.show({
           type: 'error',
