@@ -7,6 +7,7 @@ import {
   View,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
+import {useFocusEffect} from '@react-navigation/native';
 import AppGradient from '@atoms/AppGradient';
 import AppText from '@atoms/AppText';
 import DonutChart from '@organisms/DonutChart';
@@ -109,12 +110,15 @@ const Home = () => {
     fetchHomeData(true);
   }, [fetchHomeData]);
 
-  useEffect(() => {
-    // Only fetch once rehydrated from storage
-    if (_hasHydrated) {
-      fetchHomeData();
-    }
-  }, [_hasHydrated, fetchHomeData]);
+  // Refresh on every visit, so a new expense shows up in the totals.
+  useFocusEffect(
+    useCallback(() => {
+      // Only fetch once rehydrated from storage
+      if (_hasHydrated) {
+        fetchHomeData();
+      }
+    }, [_hasHydrated, fetchHomeData]),
+  );
 
   useEffect(() => {
     // Sync category chart data whenever recent expenses change
