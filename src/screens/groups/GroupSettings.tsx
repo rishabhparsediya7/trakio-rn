@@ -126,8 +126,11 @@ const GroupSettings = () => {
                 index: 1,
                 routes: [{name: 'DrawerNavigator'}, {name: 'GroupList'}],
               });
-            } catch {
-              Alert.alert('Error', 'Failed to delete group');
+            } catch (err: any) {
+              Alert.alert(
+                'Error',
+                err.response?.data?.message || 'Failed to delete group',
+              );
             }
           },
         },
