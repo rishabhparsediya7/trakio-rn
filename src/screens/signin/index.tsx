@@ -18,7 +18,6 @@ import {useAuthorizeNavigation} from '../../navigators/navigators';
 import {useAuth} from '../../providers/AuthProvider';
 import {lightTheme} from '../../providers/Theme';
 import {commonStyles} from '../../utils/styles';
-import {signInWithGitHub} from './githubSigninUtil';
 import {googleSignIn} from './googleSigninUtil';
 
 const SignInScreen = ({navigation}) => {
@@ -31,7 +30,6 @@ const SignInScreen = ({navigation}) => {
   const [secureText, setSecureText] = useState(true);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
-  const [githubLoading, setGithubLoading] = useState(false);
   const {signInWithPassword} = useAuth();
   const authNavigation = useAuthorizeNavigation();
 
@@ -60,37 +58,6 @@ const SignInScreen = ({navigation}) => {
       console.log(error);
     } finally {
       setLoading(false);
-    }
-  };
-
-  const getGitHubUser = async (accessToken: string) => {
-    const res = await fetch('https://api.github.com/user', {
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
-    });
-    return await res.json();
-  };
-
-  const handleGitHubSignIn = async () => {
-    try {
-      setGithubLoading(true);
-      const result = await signInWithGitHub();
-
-      if ('success' in result) {
-        throw new Error(result.error || 'Failed to sign in with GitHub');
-      }
-
-      const user = await getGitHubUser(result.accessToken);
-    } catch (error) {
-      console.log('Error signing in:', error);
-      setError(
-        error instanceof Error
-          ? error.message
-          : 'Failed to sign in with GitHub',
-      );
-    } finally {
-      setGithubLoading(false);
     }
   };
 
@@ -142,10 +109,6 @@ const SignInScreen = ({navigation}) => {
         googleIcon: {
           marginRight: 10,
           color: colors.buttonText,
-        },
-        githubIcon: {
-          marginRight: 10,
-          color: colors.text,
         },
         dividerContainer: {
           flexDirection: 'row',
@@ -222,22 +185,6 @@ const SignInScreen = ({navigation}) => {
         keyboardShouldPersistTaps="handled">
         <Text style={importedStyles.header}>Welcome Back</Text>
         <Text style={importedStyles.subHeader}>Sign in to continue</Text>
-
-        <Button
-          title="Continue with GitHub"
-          onPress={handleGitHubSignIn}
-          loading={githubLoading}
-          variant="outline"
-          icon={
-            <Icons.GithubIcon
-              style={importedStyles.githubIcon}
-              width={28}
-              height={28}
-              color={colors.text}
-            />
-          }
-          style={{marginBottom: 20}}
-        />
 
         <Button
           title="Continue with Google"
