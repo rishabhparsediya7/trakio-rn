@@ -169,9 +169,12 @@ const CreateSplitExpense = () => {
       } else {
         Alert.alert('Error', 'Failed to create split');
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error creating split expense:', error);
-      Alert.alert('Error', 'Something went wrong');
+      Alert.alert(
+        'Error',
+        error.response?.data?.message || 'Something went wrong',
+      );
     } finally {
       setSubmitting(false);
     }
