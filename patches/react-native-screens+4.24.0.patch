@@ -1,3 +1,36 @@
+diff --git a/node_modules/react-native-screens/package.json b/node_modules/react-native-screens/package.json
+index fabdfb4..934b325 100644
+--- a/node_modules/react-native-screens/package.json
++++ b/node_modules/react-native-screens/package.json
+@@ -160,6 +160,28 @@
+       "javaPackageName": "com.swmansion.rnscreens"
+     },
+     "ios": {
++      "componentProvider": {
++        "RNSFullWindowOverlay": "RNSFullWindowOverlay",
++        "RNSModalScreen": "RNSModalScreen",
++        "RNSScreenContainer": "RNSScreenContainerView",
++        "RNSScreenContentWrapper": "RNSScreenContentWrapper",
++        "RNSScreenFooter": "RNSScreenFooter",
++        "RNSScreen": "RNSScreenView",
++        "RNSScreenNavigationContainer": "RNSScreenNavigationContainerView",
++        "RNSScreenStackHeaderConfig": "RNSScreenStackHeaderConfig",
++        "RNSScreenStackHeaderSubview": "RNSScreenStackHeaderSubview",
++        "RNSScreenStack": "RNSScreenStackView",
++        "RNSSearchBar": "RNSSearchBar",
++        "RNSStackScreen": "RNSStackScreenComponentView",
++        "RNSStackHost": "RNSStackHostComponentView",
++        "RNSTabsScreen": "RNSTabsScreenComponentView",
++        "RNSTabsHost": "RNSTabsHostComponentView",
++        "RNSTabsBottomAccessory": "RNSTabsBottomAccessoryComponentView",
++        "RNSTabsBottomAccessoryContent": "RNSTabsBottomAccessoryContentComponentView",
++        "RNSSplitViewHost": "RNSSplitViewHostComponentView",
++        "RNSSplitViewScreen": "RNSSplitViewScreenComponentView",
++        "RNSSafeAreaView": "RNSSafeAreaViewComponentView"
++      },
+       "components": {
+         "RNSFullWindowOverlay": {
+           "className": "RNSFullWindowOverlay"
 diff --git a/node_modules/react-native-screens/src/fabric/FullWindowOverlayNativeComponent.ts b/node_modules/react-native-screens/src/fabric/FullWindowOverlayNativeComponent.ts
 index 4906480..01386aa 100644
 --- a/node_modules/react-native-screens/src/fabric/FullWindowOverlayNativeComponent.ts
