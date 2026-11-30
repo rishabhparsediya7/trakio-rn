@@ -150,30 +150,11 @@ export default function AuthProvider({children}: PropsWithChildren) {
         },
       });
       const result = await response.json();
-      if (result.success) {
-        await Promise.all([
-          AsyncStorage.setItem('userId', result.userId),
-          AsyncStorage.setItem('token', result.token),
-          AsyncStorage.setItem('refreshToken', result.refreshToken || ''),
-        ]);
-        setUser({
-          userId: result?.userId || '',
-          email: result?.email || '',
-          name: first_name + ' ' + last_name || '',
-          photoUrl: result?.photoUrl || '',
-          token: result?.token || '',
-          loggedIn: true,
-          budget: result?.budget || 0,
-          income: result?.income || 0,
-          phoneNumber: result?.phoneNumber || '',
-          userLoginProvider: result?.userLoginProvider || '',
-        });
-        return result;
-      } else {
-        throw new Error(result.message);
-      }
+      // No session yet: the account is created once the email is verified.
+      return result;
     } catch (error) {
       console.log('🚀 ~ signupWithPassword ~ error:', error);
+      return {success: false, message: 'Something went wrong'};
     } finally {
       setLoading(false);
     }

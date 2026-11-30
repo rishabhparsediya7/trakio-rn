@@ -14,16 +14,18 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import Toast from 'react-native-toast-message';
 import api from '../../services/api';
 
 const OtpVerificationScreen = ({navigation, route}) => {
   const email = route?.params?.email;
+  const signupToken = route?.params?.signupToken;
   const {signIn, isAuthenticated} = useAuth();
   const [loading, setLoading] = useState(false);
   const authNavigation =
     useNavigation<NavigationProp<AuthorizeNavigationStackList>>();
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
-  const [timer, setTimer] = useState(30);
+  const [timer, setTimer] = useState(60);
   const inputs = useRef<TextInput[]>([]);
   const BASE_URL = process.env.BASE_URL;
   const [resendLoading, setResendLoading] = useState(false);
@@ -83,14 +85,23 @@ const OtpVerificationScreen = ({navigation, route}) => {
       const result = await api.post(`/api/auth/verify-otp`, {
         email,
         otp: otp.join(''),
+        signupToken,
       });
-      const {success, token} = result.data;
+      const {success, token, refreshToken, userId} = result.data;
       if (success && token) {
-        await AsyncStorage.setItem('token', token);
+        await AsyncStorage.multiSet([
+          ['token', token],
+          ['refreshToken', refreshToken || ''],
+          ['userId', userId],
+        ]);
         await signIn();
       }
-    } catch (error) {
+    } catch (error: any) {
       console.log('🚀 ~ handleVerify ~ error:', error);
+      Toast.show({
+        type: 'error',
+        text1: error.response?.data?.message || 'Could not verify the code',
+      });
     } finally {
       setLoading(false);
     }
@@ -101,13 +112,19 @@ const OtpVerificationScreen = ({navigation, route}) => {
     try {
       const result = await api.post(`/api/auth/resend-otp`, {
         email,
+        signupToken,
       });
       const {success} = result.data;
       if (success) {
-        setTimer(30);
+        setTimer(60);
+        setIsResendEnabled(false);
       }
-    } catch (error) {
+    } catch (error: any) {
       console.log('🚀 ~ handleResend ~ error:', error);
+      Toast.show({
+        type: 'error',
+        text1: error.response?.data?.message || 'Could not resend the code',
+      });
     } finally {
       setResendLoading(false);
     }
