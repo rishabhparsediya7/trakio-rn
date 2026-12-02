@@ -1,4 +1,3 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import {useNavigation} from '@react-navigation/native';
 import React, {useEffect, useMemo, useState} from 'react';
 import {
@@ -17,6 +16,7 @@ import Header from '@organisms/Header';
 import {darkTheme, lightTheme} from '../../providers/Theme';
 import {useTheme} from '../../providers/ThemeContext';
 import api from '../../services/api';
+import friendsApi from '../../services/friendsApi';
 import socket from '../../utils/socket';
 import {createInitialsForImage} from '../../utils/users';
 import {commonStyles} from '../../utils/styles';
@@ -53,14 +53,8 @@ const AddFriends = () => {
   const fetchFriends = async () => {
     setLoadingFriends(true);
     try {
-      const userId = await AsyncStorage.getItem('userId');
-      if (!userId) return;
-      const response = await api.get(`/api/chat/getFriends/${userId}`);
-      const mapped = (response.data || []).map((f: any) => ({
-        ...f,
-        id: f.friendId,
-      }));
-      setFriends(mapped);
+      const people = await friendsApi.getFriends();
+      setFriends(people.map(person => ({...person, id: person.friendId})));
     } catch (error) {
       console.error('Error fetching friends:', error);
     } finally {
@@ -68,23 +62,14 @@ const AddFriends = () => {
     }
   };
 
-  // Fetch sent (outgoing) Splink requests
-  const fetchSentSplinks = async () => {
+  // Fetch Splink requests, both ways
+  const fetchRequests = async () => {
     try {
-      const resp = await api.get('/api/chat/splink/sent');
-      setSentSplinks(resp.data || []);
+      const {received, sent} = await friendsApi.getRequests();
+      setPendingSplinks(received);
+      setSentSplinks(sent);
     } catch (error) {
-      console.error('Error fetching sent Splinks:', error);
-    }
-  };
-
-  // Fetch pending Splink requests
-  const fetchPendingSplinks = async () => {
-    try {
-      const resp = await api.get('/api/chat/splink/pending');
-      setPendingSplinks(resp.data || []);
-    } catch (error) {
-      console.error('Error fetching pending Splinks:', error);
+      console.error('Error fetching Splink requests:', error);
     }
   };
 
@@ -95,8 +80,8 @@ const AddFriends = () => {
   ) => {
     setRespondingTo(friendId);
     try {
-      await api.post('/api/chat/splink/response', {friendId, action});
-      fetchPendingSplinks();
+      await friendsApi.respond(friendId, action);
+      fetchRequests();
       if (action === 'accept') {
         fetchFriends();
       }
@@ -110,14 +95,12 @@ const AddFriends = () => {
 
   useEffect(() => {
     fetchFriends();
-    fetchPendingSplinks();
-    fetchSentSplinks();
+    fetchRequests();
 
     // Listen for real-time splink events
-    const onSplinkRequest = () => fetchPendingSplinks();
+    const onSplinkRequest = () => fetchRequests();
     const onSplinkResponse = (payload: any) => {
-      fetchPendingSplinks();
-      fetchSentSplinks();
+      fetchRequests();
       if (payload.action === 'accept') {
         fetchFriends();
       }
@@ -146,9 +129,9 @@ const AddFriends = () => {
   const searchUsers = async () => {
     setSearching(true);
     try {
-      const resp = await api.get(`/api/users/search?q=${searchQuery}`);
+      const resp = await api.get('/api/users/search', {params: {q: searchQuery}});
       // Filter out users who are already friends
-      const results = (resp.data?.users || []).filter(
+      const results = (resp.data?.data || []).filter(
         (u: User) => !friends.some(f => f.id === u.id),
       );
       setSearchResults(results);
@@ -162,7 +145,7 @@ const AddFriends = () => {
   const sendSplinkRequest = async (user: User) => {
     setRequestingSplink(user.id);
     try {
-      await api.post('/api/chat/splink/request', {friendId: user.id});
+      await friendsApi.sendRequest(user.id);
       Alert.alert('Request Sent', `A friend request was sent to ${user.firstName}.`);
       // Remove from search results and add to sent list
       setSearchResults(prev => prev.filter(u => u.id !== user.id));
@@ -173,7 +156,7 @@ const AddFriends = () => {
     } catch (error: any) {
       Alert.alert(
         'Error',
-        error.response?.data?.error || 'Failed to send Splink request',
+        error.response?.data?.message || 'Failed to send Splink request',
       );
     } finally {
       setRequestingSplink(null);

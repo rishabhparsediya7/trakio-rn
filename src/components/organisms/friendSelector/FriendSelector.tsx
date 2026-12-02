@@ -1,4 +1,3 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {
   ActivityIndicator,
@@ -13,6 +12,7 @@ import MaterialIcon from 'react-native-vector-icons/MaterialCommunityIcons';
 import {darkTheme, lightTheme} from '../../../providers/Theme';
 import {useTheme} from '../../../providers/ThemeContext';
 import api from '../../../services/api';
+import friendsApi from '../../../services/friendsApi';
 import socket from '../../../utils/socket';
 import {commonStyles} from '../../../utils/styles';
 import AppText from '@atoms/AppText';
@@ -73,20 +73,18 @@ const FriendSelector: React.FC<FriendSelectorProps> = ({
   const fetchFriendsList = useCallback(async () => {
     setLoadingFriends(true);
     try {
-      const storedUserId = await AsyncStorage.getItem('userId');
-      if (!storedUserId) return;
-      const response = await api.get(`/api/chat/getFriends/${storedUserId}`);
-      const data = Array.isArray(response.data)
-        ? response.data
-        : response.data?.data || [];
-      const mappedFriends: FriendItem[] = data.map((f: any) => ({
-        id: f.friendId || f.id,
-        firstName: f.firstName || f.firstname || '',
-        lastName: f.lastName || f.lastname || '',
-        email: f.email || '',
-        phoneNumber: f.phoneNumber || '',
-        profilePicture: f.image || f.profilePicture || '',
-      }));
+      const people = await friendsApi.getPeople();
+      const mappedFriends: FriendItem[] = people.people
+        .filter(person => person.isFriend || person.isPlaceholder)
+        .map(person => ({
+          id: person.friendId,
+          firstName: person.firstName,
+          lastName: person.lastName,
+          email: person.email,
+          phoneNumber: '',
+          profilePicture: person.image || '',
+          isPlaceholder: person.isPlaceholder,
+        }));
       setFriends(mappedFriends);
     } catch (error) {
       console.error('FriendSelector: Error fetching friends:', error);
@@ -140,8 +138,8 @@ const FriendSelector: React.FC<FriendSelectorProps> = ({
   const searchRemoteUsers = async () => {
     setSearching(true);
     try {
-      const resp = await api.get(`/api/users/search?q=${searchQuery}`);
-      const results = (resp.data?.users || []).filter(
+      const resp = await api.get('/api/users/search', {params: {q: searchQuery}});
+      const results = (resp.data?.data || []).filter(
         (u: FriendItem) => !friends.some(f => f.id === u.id),
       );
       setSearchResults(results);
@@ -163,13 +161,13 @@ const FriendSelector: React.FC<FriendSelectorProps> = ({
     setInviting(true);
     try {
       const resp = await api.post('/api/users/resolve-contact', {email});
-      if (resp.data?.success && resp.data?.user) {
-        const u = resp.data.user;
+      if (resp.data?.data) {
+        const u = resp.data.data;
         onToggleFriend({
           id: u.id,
           firstName: u.firstName,
           lastName: u.lastName,
-          email: u.email,
+          email: u.email || email,
           phoneNumber: u.phoneNumber,
           profilePicture: u.profilePicture,
           isPlaceholder: u.isPlaceholder,
