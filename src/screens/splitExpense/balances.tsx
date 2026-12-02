@@ -14,7 +14,7 @@ import Header from '@organisms/Header';
 import {useTheme} from '../../providers/ThemeContext';
 import {darkTheme, lightTheme} from '../../providers/Theme';
 import {commonStyles} from '../../utils/styles';
-import splitExpenseApi, {Balance} from '../../services/splitExpenseApi';
+import friendsApi, {FriendBalance} from '../../services/friendsApi';
 import RupeeIcon from '@atoms/rupeeIcon';
 
 const BalancesScreen = () => {
@@ -23,21 +23,19 @@ const BalancesScreen = () => {
   const colors = theme === 'dark' ? darkTheme : lightTheme;
 
   const [loading, setLoading] = useState(true);
-  const [balances, setBalances] = useState<Balance[]>([]);
+  const [balances, setBalances] = useState<FriendBalance[]>([]);
   const [summary, setSummary] = useState({
     youOwe: 0,
     youAreOwed: 0,
-    netBalance: 0,
+    net: 0,
   });
 
   const fetchBalances = async () => {
     setLoading(true);
     try {
-      const response = await splitExpenseApi.getBalances();
-      if (response.data.success) {
-        setBalances(response.data.data.balances);
-        setSummary(response.data.data.summary);
-      }
+      const {people, summary: totals} = await friendsApi.getPeople();
+      setBalances(people.filter(person => person.balance !== 0));
+      setSummary(totals);
     } catch (error) {
       console.error('Error fetching balances:', error);
     } finally {
@@ -51,7 +49,7 @@ const BalancesScreen = () => {
     }, []),
   );
 
-  const renderBalanceCard = ({item}: {item: Balance}) => {
+  const renderBalanceCard = ({item}: {item: FriendBalance}) => {
     const isPositive = item.balance > 0;
     const displayAmount = Math.abs(item.balance);
 
@@ -61,7 +59,7 @@ const BalancesScreen = () => {
         onPress={() =>
           navigation.navigate('SplitExpenseList', {
             filterFriendId: item.friendId,
-            friendName: item.friendName,
+            friendName: item.name,
           })
         }>
         <View style={styles.avatarContainer}>
@@ -73,7 +71,7 @@ const BalancesScreen = () => {
         </View>
         <View style={styles.balanceInfo}>
           <Text style={[styles.friendName, {color: colors.text}]}>
-            {item.friendName}
+            {item.name}
           </Text>
           <Text
             style={[
@@ -327,11 +325,11 @@ const BalancesScreen = () => {
               style={[
                 styles.netBalanceAmount,
                 {
-                  color: summary.netBalance >= 0 ? colors.positive : colors.negative,
+                  color: summary.net >= 0 ? colors.positive : colors.negative,
                 },
               ]}>
-              {summary.netBalance >= 0 ? '+' : '-'}₹
-              {Math.abs(summary.netBalance).toFixed(2)}
+              {summary.net >= 0 ? '+' : '-'}₹
+              {Math.abs(summary.net).toFixed(2)}
             </Text>
           </View>
         </View>

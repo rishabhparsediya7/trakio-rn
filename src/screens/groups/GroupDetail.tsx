@@ -16,6 +16,7 @@ import groupApi, {
   GroupDetail as GroupDetailType,
   GroupMember,
 } from '../../services/groupApi';
+import splitApi, {Entry} from '../../services/splitApi';
 import {
   useNavigation,
   useRoute,
@@ -33,15 +34,18 @@ const GroupDetail = () => {
   const groupId = route.params?.groupId;
 
   const [group, setGroup] = useState<GroupDetailType | null>(null);
+  const [entries, setEntries] = useState<Entry[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('Expenses');
 
   const fetchGroup = async () => {
     try {
-      const res = await groupApi.getGroupDetails(groupId);
-      if (res.data?.success) {
-        setGroup(res.data.data);
-      }
+      const [details, list] = await Promise.all([
+        groupApi.getGroupDetails(groupId),
+        splitApi.getEntries({groupId, limit: 100}),
+      ]);
+      setGroup(details.data.data);
+      setEntries(list.data.data.entries);
     } catch (err) {
       console.error('Failed to fetch group:', err);
     } finally {
@@ -75,10 +79,11 @@ const GroupDetail = () => {
     </View>
   );
 
-  const renderExpenseItem = ({item}: {item: GroupDetailType['recentExpenses'][0]}) => (
+  const renderExpenseItem = ({item}: {item: Entry}) => (
     <TouchableOpacity
       style={[styles.expenseCard, {backgroundColor: colors.cardBackground}]}
       activeOpacity={0.85}
+      disabled={item.kind === 'payment'}
       onPress={() =>
         navigation.navigate('SplitExpenseDetail', {
           splitExpenseId: item.id,
@@ -87,19 +92,21 @@ const GroupDetail = () => {
       <View style={styles.expenseCardTop}>
         <View style={styles.expenseCardInfo}>
           <AppText variant="lg" weight="semiBold">
-            {item.description}
+            {item.kind === 'payment'
+              ? `${item.paidByName} paid ${item.paidToName}`
+              : item.description}
           </AppText>
           <AppText variant="md" style={{color: colors.mutedText}}>
-            Added by {item.creatorName || 'Someone'}
+            Paid by {item.paidByName}
           </AppText>
         </View>
         <AppText variant="lg" weight="bold">
-          Rs. {Number(item.totalAmount).toFixed(0)}
+          Rs. {item.amount.toFixed(0)}
         </AppText>
       </View>
       <View style={styles.expenseCardMeta}>
         <AppText variant="caption" style={{color: colors.mutedText}}>
-          {dayjs(item.expenseDate).format('DD MMM YYYY')}
+          {dayjs(item.date).format('DD MMM YYYY')}
         </AppText>
         <View
           style={[
@@ -110,7 +117,7 @@ const GroupDetail = () => {
             variant="caption"
             weight="semiBold"
             style={{color: colors.primary, textTransform: 'capitalize'}}>
-            {item.splitType}
+            {item.splitType ?? 'Payment'}
           </AppText>
         </View>
       </View>
@@ -189,7 +196,7 @@ const GroupDetail = () => {
       <View style={{flex: 1, marginTop: 8}}>
         {activeTab === 'Expenses' && (
           <FlatList
-            data={group.recentExpenses || []}
+            data={entries}
             renderItem={renderExpenseItem}
             keyExtractor={item => item.id}
             contentContainerStyle={styles.listContent}
