@@ -3,7 +3,7 @@ import React, {useCallback, useEffect, useState} from 'react';
 import CustomTabBar from '@organisms/customTabBar/CustomTabBar';
 import AddActionSheet from '@organisms/AddActionSheet';
 import api from '../services/api';
-import groupApi from '../services/groupApi';
+import activityApi from '../services/activityApi';
 import BalancesScreen from '../screens/splitExpense/balances';
 import GroupList from '../screens/groups/GroupList';
 import InsightsScreen from '../screens/home';
@@ -29,13 +29,12 @@ const BottomTabNavigator = () => {
 
   const syncUnreadCounts = useCallback(async () => {
     try {
-      const [notificationResponse, activityResponse] = await Promise.all([
+      const [notificationResponse, activityCount] = await Promise.all([
         api.get('/api/notifications/me', {params: {limit: 1}}),
-        groupApi.getUnreadActivityCount(),
+        activityApi.getUnreadCount(),
       ]);
 
       const notificationCount = notificationResponse.data?.unreadCount || 0;
-      const activityCount = activityResponse.data?.data?.count || 0;
       setUnreadNotifications(notificationCount + activityCount);
     } catch (error) {
       console.error('Failed to sync activity counts:', error);

@@ -17,7 +17,7 @@ import {useTheme} from '../../providers/ThemeContext';
 import {useAuthorizeNavigation} from '../../navigators/navigators';
 import {useHomeStore} from '../../store';
 import api from '../../services/api';
-import groupApi from '../../services/groupApi';
+import activityApi, {ActivityLogItem} from '../../services/activityApi';
 
 dayjs.extend(relativeTime);
 
@@ -29,18 +29,6 @@ type NotificationItem = {
   data: any;
   isRead: boolean;
   createdAt: string;
-};
-
-type GroupActivityItem = {
-  id: string;
-  action: string;
-  description: string;
-  isRead: boolean;
-  createdAt: string;
-  splitExpenseId?: string;
-  groupId?: string;
-  actorName?: string;
-  metadata?: string;
 };
 
 type ActivityItem = {
@@ -109,7 +97,7 @@ const normalizeNotification = (item: NotificationItem): ActivityItem => ({
   payload: item.data,
 });
 
-const normalizeActivity = (item: GroupActivityItem): ActivityItem => ({
+const normalizeActivity = (item: ActivityLogItem): ActivityItem => ({
   id: item.id,
   source: 'activity',
   title: item.actorName || 'Recent activity',
@@ -117,8 +105,8 @@ const normalizeActivity = (item: GroupActivityItem): ActivityItem => ({
   type: item.action,
   isRead: item.isRead,
   createdAt: item.createdAt,
-  splitExpenseId: item.splitExpenseId,
-  groupId: item.groupId,
+  splitExpenseId: item.splitExpenseId ?? undefined,
+  groupId: item.groupId ?? undefined,
   payload: item.metadata,
 });
 
@@ -139,17 +127,14 @@ const ActivityScreen = () => {
 
   const fetchActivity = useCallback(async () => {
     try {
-      const [notificationResponse, groupActivityResponse, unreadActivityRes] =
-        await Promise.all([
-          api.get('/api/notifications/me'),
-          groupApi.getUserActivityFeed(),
-          groupApi.getUnreadActivityCount(),
-        ]);
+      const [notificationResponse, activityLogs] = await Promise.all([
+        api.get('/api/notifications/me'),
+        activityApi.getFeed(),
+      ]);
+      await activityApi.markSeen();
 
       const notifications: NotificationItem[] =
         notificationResponse.data?.notifications || [];
-      const activityLogs: GroupActivityItem[] =
-        groupActivityResponse.data?.data || [];
 
       const mergedItems = [
         ...notifications.map(normalizeNotification),
@@ -159,13 +144,8 @@ const ActivityScreen = () => {
           new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
       );
 
-      const totalUnread =
-        (notificationResponse.data?.unreadCount || 0) +
-        (unreadActivityRes.data?.data?.count || 0);
-
-      console.log('mergedItems', mergedItems);
       setItems(mergedItems);
-      setUnreadNotifications(totalUnread);
+      setUnreadNotifications(notificationResponse.data?.unreadCount || 0);
     } catch (error) {
       console.error('Error fetching activity feed:', error);
     } finally {
@@ -180,16 +160,13 @@ const ActivityScreen = () => {
 
   const markItemAsRead = useCallback(
     async (item: ActivityItem) => {
-      if (item.isRead) {
+      // Activity entries are marked as seen when the feed opens.
+      if (item.isRead || item.source === 'activity') {
         return;
       }
 
       try {
-        if (item.source === 'notification') {
-          await api.patch(`/api/notifications/${item.id}/read`);
-        } else {
-          await groupApi.markActivityAsRead(item.id);
-        }
+        await api.patch(`/api/notifications/${item.id}/read`);
 
         setItems(prev =>
           prev.map(entry =>
@@ -240,12 +217,7 @@ const ActivityScreen = () => {
 
     setMarkingAll(true);
     try {
-      await Promise.all([
-        api.patch('/api/notifications/me/read-all'),
-        ...unreadItems
-          .filter(item => item.source === 'activity')
-          .map(item => groupApi.markActivityAsRead(item.id)),
-      ]);
+      await api.patch('/api/notifications/me/read-all');
 
       setItems(prev => prev.map(item => ({...item, isRead: true})));
       clearUnreadNotifications();
