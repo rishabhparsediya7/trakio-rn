@@ -158,8 +158,8 @@ const QuickAddExpenseScreen = () => {
     }
     setIsSaving(true);
     try {
-      const response = await api.post('/api/expense/bulk-add', {
-        verifiedExpenses: drafts,
+      const response = await api.post('/api/expense/add', {
+        expenses: drafts,
       });
       if (response.data?.success) {
         // Sync saved expenses to home screen

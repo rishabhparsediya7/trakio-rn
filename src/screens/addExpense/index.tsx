@@ -121,16 +121,19 @@ const AddExpenseScreen = () => {
     setLoading(true);
     try {
       const response = await api.post('/api/expense/add', {
-        amount,
-        description: note,
-        paymentMethod,
-        expenseDate: paymentDate,
-        category,
-        paymentDate,
+        expenses: [
+          {
+            amount,
+            description: note,
+            paymentMethod,
+            expenseDate: paymentDate,
+            category,
+          },
+        ],
       });
 
       // Sync to home screen without extra API call
-      const newExpense = response.data?.data;
+      const newExpense = response.data?.data?.[0];
       if (newExpense) {
         // Resolve IDs to display names (form state stores IDs, ExpenseCard needs names)
         const categoryName =

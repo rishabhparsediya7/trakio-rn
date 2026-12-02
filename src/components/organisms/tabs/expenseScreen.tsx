@@ -117,9 +117,9 @@ const ExpenseScreen = ({
     try {
       let expenseQuery = api.get(cloneQuery);
       const response = await expenseQuery;
-      const data = response.data?.data;
-      setRecentExpenses(data);
-      setTotalExpense(response.data?.total);
+      const {expenses, total} = response.data.data;
+      setRecentExpenses(expenses);
+      setTotalExpense(total);
     } catch (error) {
       console.log(error);
     } finally {
