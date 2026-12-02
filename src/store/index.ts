@@ -92,10 +92,10 @@ export type CachedFriend = {
   friendId: string;
   firstName: string;
   lastName: string;
-  profilePicture?: string;
-  lastMessage?: string;
-  nonce?: string;
-  lastMessageTime?: string;
+  image: string | null;
+  lastMessage: string | null;
+  nonce: string | null;
+  lastMessageTime: string | null;
 };
 
 type FriendsState = {
@@ -217,31 +217,18 @@ export const useHomeStore = create<HomeState>()(
         }
 
         try {
-          const [expenseRes, categoryRes, notificationRes] = await Promise.all([
-            api.get(`/api/expense/get-home-summary`),
-            api.get(`/api/expense/getExpenseByCategory`),
+          const [summaryRes, notificationRes] = await Promise.all([
+            api.get('/api/expense/summary'),
             api.get('/api/notifications/me'),
           ]);
 
-          const newRecentExpenses =
-            expenseRes.data?.data?.last5Transactions || [];
-          const newCategoryDataRaw = categoryRes.data?.data || [];
+          const summary = summaryRes.data.data;
+          const newRecentExpenses = summary.recent;
           const newFinanceSummary: FinanceSummary = {
-            totalExpenses: Number(
-              expenseRes.data?.data?.financeSummary?.amountSpent || 0,
-            ),
-            totalIncome: Number(
-              expenseRes.data?.data?.financeSummary?.totalIncome || 0,
-            ),
-            totalBudget: Number(
-              expenseRes.data?.data?.financeSummary?.budget || 0,
-            ),
+            totalExpenses: summary.spent,
+            totalIncome: summary.income,
+            totalBudget: summary.budget ?? 0,
           };
-
-          // Map category data (we'll need the mapper here or imported)
-          // For now, assume the caller or a helper handles mapping if needed,
-          // but to keep it clean, we'll store raw or mapped based on app needs.
-          // Since the component needs mapped data, let's keep the setter flexible.
 
           const newState: Partial<HomeState> = {};
 
@@ -258,8 +245,9 @@ export const useHomeStore = create<HomeState>()(
             newState.unreadNotifications = newUnreadCount;
           }
 
-          // We'll let the component pass the mapped chart data for now to avoid duplicative logic
-          // but at least we've centralized the core sync.
+          if (isDataChanged(state.categoryChartData, summary.byCategory)) {
+            newState.categoryChartData = summary.byCategory;
+          }
 
           if (Object.keys(newState).length > 0) {
             set(newState);

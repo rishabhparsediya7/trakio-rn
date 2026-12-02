@@ -72,8 +72,8 @@ const ActionScreen = ({route, navigation}) => {
     if (!actionType) return;
     try {
       setLoading(true)
-      await api.post('/api/expense/add-budget', {
-        amount: budget,
+      await api.put('/api/expense/plan', {
+        budget: Number(budget),
         month: currentDate.month,
         year: currentDate.year,
       });
@@ -95,8 +95,8 @@ const ActionScreen = ({route, navigation}) => {
     if (!actionType) return;
     try {
       setLoading(true)
-      await api.post('/api/expense/add-income', {
-        amount: totalIncome,
+      await api.put('/api/expense/plan', {
+        income: Number(totalIncome),
         month: currentDate.month,
         year: currentDate.year,
       });

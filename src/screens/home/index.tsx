@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useMemo, useState} from 'react';
+import React, {useCallback, useMemo, useState} from 'react';
 import {
   ActivityIndicator,
   ScrollView,
@@ -19,7 +19,6 @@ import {useAuthorizeNavigation} from '../../navigators/navigators';
 import {useAuth} from '../../providers/AuthProvider';
 import {darkTheme, lightTheme} from '../../providers/Theme';
 import {useTheme} from '../../providers/ThemeContext';
-import api from '../../services/api';
 import {downloadAndSharePdf} from '../../utils/fileUtil';
 
 export interface ExpenseDataProps {
@@ -92,13 +91,16 @@ const Home = () => {
     recentExpenses,
     unreadNotifications,
     financeSummary,
-    categoryChartData,
-    setCategoryChartData,
+    categoryChartData: categories,
     fetchHomeData,
     isLoading: loading,
     _hasHydrated,
   } = useHomeStore();
 
+  const categoryChartData = useMemo(
+    () => mapCategoryExpensePercentageToChartData(categories),
+    [categories],
+  );
   const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
   const {theme} = useTheme();
   const {user} = useAuth();
@@ -119,27 +121,6 @@ const Home = () => {
       }
     }, [_hasHydrated, fetchHomeData]),
   );
-
-  useEffect(() => {
-    // Sync category chart data whenever recent expenses change
-    if (!_hasHydrated) return;
-
-    const syncCategoryData = async () => {
-      try {
-        const categoryResponse = await api.get(
-          `/api/expense/getExpenseByCategory`,
-        );
-        const categoryData = categoryResponse.data?.data || [];
-        const updatedCategoryData =
-          mapCategoryExpensePercentageToChartData(categoryData);
-        setCategoryChartData(updatedCategoryData);
-      } catch (error) {
-        console.error('Error syncing category data:', error);
-      }
-    };
-
-    syncCategoryData();
-  }, [_hasHydrated, recentExpenses, setCategoryChartData]);
 
   const openActionScreen = (type: ActionType) => {
     if (!type) return;
@@ -329,7 +310,7 @@ const Home = () => {
           <AppGradient style={styles.linearGradient}>
             <View style={styles.innerGradient}>
               <RupeeIcon
-                amount={Number(user?.budget || financeSummary.totalBudget)}
+                amount={financeSummary.totalBudget}
                 color={colors.buttonTextPrimary}
                 size={28}
                 textStyle={{fontSize: 28, fontWeight: '700'}}
@@ -348,7 +329,7 @@ const Home = () => {
                     alignItems: 'flex-start',
                   }}>
                   <RupeeIcon
-                    amount={Number(user?.income || financeSummary.totalIncome)}
+                    amount={financeSummary.totalIncome}
                     color={colors.buttonTextPrimary}
                     size={18}
                     textStyle={{fontSize: 18, fontWeight: '600'}}
@@ -366,7 +347,7 @@ const Home = () => {
                     alignItems: 'flex-start',
                   }}>
                   <RupeeIcon
-                    amount={Number(financeSummary.totalExpenses)}
+                    amount={financeSummary.totalExpenses}
                     color={colors.buttonTextPrimary}
                     size={18}
                     textStyle={{fontSize: 18, fontWeight: '600'}}

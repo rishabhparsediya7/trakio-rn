@@ -137,7 +137,7 @@ const Expense = () => {
         },
         headers: {'Cache-Control': 'no-cache'},
       });
-      const fetchedExpenses = response.data?.data || [];
+      const fetchedExpenses = response.data?.data?.expenses || [];
       setExpenses(fetchedExpenses);
 
       // Sync with Home data if we're looking at all expenses
@@ -150,7 +150,7 @@ const Expense = () => {
         response?.data?.previousMonthSum,
       );
 
-      setTotalExpense(response.data?.totalSum);
+      setTotalExpense(Number(response.data?.data?.total || 0));
       setExpenseChange(change);
     } catch (error) {
       console.error(error);
