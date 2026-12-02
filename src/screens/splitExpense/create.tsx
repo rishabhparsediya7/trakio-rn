@@ -22,7 +22,7 @@ import MaterialIcon from 'react-native-vector-icons/MaterialCommunityIcons';
 import {useAuth} from '../../providers/AuthProvider';
 import {darkTheme, lightTheme} from '../../providers/Theme';
 import {useTheme} from '../../providers/ThemeContext';
-import splitExpenseApi from '../../services/splitExpenseApi';
+import splitApi from '../../services/splitApi';
 import {formatDate} from '../../utils/formatDate';
 import {commonStyles} from '../../utils/styles';
 import PaidBySheet from './components/PaidBySheet';
@@ -146,18 +146,21 @@ const CreateSplitExpense = () => {
 
     setSubmitting(true);
     try {
-      const participants = [
-        {userId: authUser.userId, amountOwed: youShare},
-        ...selectedFriends.map(f => ({
-          userId: f.id,
-          amountOwed: f.amountOwed,
-        })),
-      ];
-
-      const response = await splitExpenseApi.create({
+      // The server works out the shares, so equal splits always add up.
+      const equally = splitMode === 'equally';
+      const response = await splitApi.create({
         description,
         totalAmount: total,
-        participants,
+        splitType: equally ? 'equal' : 'exact',
+        participants: [
+          {userId: authUser.userId, amountOwed: youShare},
+          ...selectedFriends.map(f => ({
+            userId: f.id,
+            amountOwed: f.amountOwed,
+          })),
+        ].map(({userId, amountOwed}) =>
+          equally ? {userId} : {userId, value: amountOwed},
+        ),
         expenseDate: expenseDate.toISOString(),
         paidBy: paidById,
       });

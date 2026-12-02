@@ -137,7 +137,19 @@ export function useSplitCalculator({
   const validation = useMemo(() => {
     const splitTotal = splitResults.reduce((sum, r) => sum + r.amountOwed, 0);
     const diff = Math.abs(totalAmount - splitTotal);
-    const isValid = diff < 0.01 && totalAmount > 0 && participants.length > 0;
+    // The server works out the final shares; here only the input has to be
+    // complete. Rounding in the preview never blocks saving.
+    const percentTotal = Object.values(percentages).reduce(
+      (sum, p) => sum + (p || 0),
+      0,
+    );
+    const complete = {
+      equal: true,
+      unequal: diff < 0.01,
+      percentage: Math.abs(percentTotal - 100) < 0.005,
+      share: splitTotal > 0,
+    }[splitMode];
+    const isValid = complete && totalAmount > 0 && participants.length > 0;
 
     let message = '';
     if (totalAmount <= 0) {
@@ -149,12 +161,8 @@ export function useSplitCalculator({
         splitTotal < totalAmount ? 'remaining' : 'over'
       }`;
     } else if (splitMode === 'percentage') {
-      const totalPct = Object.values(percentages).reduce(
-        (sum, p) => sum + (p || 0),
-        0,
-      );
-      if (Math.abs(totalPct - 100) >= 0.01) {
-        message = `${totalPct.toFixed(1)}% of 100%`;
+      if (!complete) {
+        message = `${percentTotal.toFixed(1)}% of 100%`;
       }
     }
 

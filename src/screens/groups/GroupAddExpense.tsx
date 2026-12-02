@@ -26,7 +26,7 @@ import {Participant, useSplitCalculator} from '../../hooks/useSplitCalculator';
 import {useAuth} from '../../providers/AuthProvider';
 import {darkTheme, lightTheme} from '../../providers/Theme';
 import {useTheme} from '../../providers/ThemeContext';
-import splitExpenseApi from '../../services/splitExpenseApi';
+import splitApi from '../../services/splitApi';
 import {formatDate} from '../../utils/formatDate';
 import {commonStyles} from '../../utils/styles';
 import {createInitialsForImage} from '../../utils/users';
@@ -119,19 +119,31 @@ const GroupAddExpense = () => {
     setSubmitting(true);
     try {
       // The person who physically paid is 'selectedPayerId'
-      const res = await splitExpenseApi.create({
+      const res = await splitApi.create({
         description: description.trim(),
         totalAmount: parseFloat(totalAmount),
         category: selectedCategoryId ? parseInt(selectedCategoryId) : undefined,
         participants: splitCalc.splitResults.map(r => ({
           userId: r.userId,
-          amountOwed: r.amountOwed,
+          value: {
+            equal: undefined,
+            unequal: r.amountOwed,
+            percentage: r.percentage,
+            share: r.shares,
+          }[splitCalc.splitMode],
         })),
         expenseDate: expenseDate.toISOString(),
         paidBy: selectedPayerId,
         groupId,
-        splitType: splitCalc.splitMode,
-      } as any);
+        splitType: (
+          {
+            equal: 'equal',
+            unequal: 'exact',
+            percentage: 'percent',
+            share: 'shares',
+          } as const
+        )[splitCalc.splitMode],
+      });
 
       if (res.data?.success) {
         navigation.goBack();
