@@ -6,8 +6,6 @@ export interface UserProfile {
   name: string;
   email: string;
   profilePicture: string;
-  budget: number;
-  amountSpent: number;
   phoneNumber?: string;
   userLoginProvider?: string;
 }
@@ -17,14 +15,12 @@ export interface UserProfile {
  */
 export async function getUser(): Promise<UserProfile> {
   const response = await api.get('/api/users/me');
-  const user = response.data.user;
+  const user = response.data.data;
 
   return {
     name: user.name,
     email: user.email,
     profilePicture: user.profilePicture,
-    budget: Number(user.budget || 0),
-    amountSpent: Number(user.amountSpent || 0),
     phoneNumber: user.phoneNumber,
     userLoginProvider: user.userLoginProvider,
   };
@@ -52,24 +48,5 @@ export async function uploadProfilePicture(
     },
   });
 
-  return {url: response.data.url};
-}
-
-/**
- * Fetches the presigned URL for the current user's profile picture.
- */
-export async function getProfilePicture(): Promise<string> {
-  const response = await api.get('/api/users/profile-pic');
-  return response.data.url;
-}
-
-/**
- * Updates the user's profile information.
- */
-export async function updateProfile(data: {
-  name: string;
-  email: string;
-  phoneNumber: string;
-}): Promise<void> {
-  await api.put('/api/users/update-profile', data);
+  return {url: response.data.data.url};
 }

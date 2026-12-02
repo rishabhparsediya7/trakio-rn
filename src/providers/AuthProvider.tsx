@@ -311,18 +311,17 @@ export default function AuthProvider({children}: PropsWithChildren) {
     setLoading(true);
     try {
       const response = await api.get('/api/users/me');
-      setUser({
-        name: response.data?.user?.name,
-        photoUrl: response.data?.user?.profilePicture,
-        userId: response.data?.user?.id,
+      const profile = response.data.data;
+      setUser(previous => ({
+        ...previous,
+        name: profile.name,
+        photoUrl: profile.profilePicture,
+        userId: profile.id,
         loggedIn: true,
-        token: response.data?.user?.token,
-        email: response.data?.user?.email,
-        budget: response.data?.user?.budget,
-        income: response.data?.user?.income,
-        phoneNumber: response.data?.user?.phoneNumber,
-        userLoginProvider: response.data?.user?.userLoginProvider,
-      });
+        email: profile.email,
+        phoneNumber: profile.phoneNumber,
+        userLoginProvider: profile.userLoginProvider,
+      }));
     } catch (error) {
       console.log(error);
     } finally {

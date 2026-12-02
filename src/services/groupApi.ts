@@ -27,17 +27,6 @@ export interface GroupMember {
 
 export interface GroupDetail extends Group {
   members: GroupMember[];
-  recentExpenses: GroupExpense[];
-}
-
-export interface GroupExpense {
-  id: string;
-  description: string;
-  totalAmount: string;
-  splitType: string;
-  expenseDate: string;
-  createdBy: string;
-  creatorName?: string;
 }
 
 export interface GroupMessage {
@@ -50,20 +39,6 @@ export interface GroupMessage {
   sentAt: string;
   senderName: string;
   senderProfilePicture?: string;
-}
-
-export interface ActivityLogItem {
-  id: string;
-  userId: string;
-  targetUserId?: string;
-  groupId?: string;
-  splitExpenseId?: string;
-  action: string;
-  description: string;
-  metadata?: string;
-  isRead: boolean;
-  createdAt: string;
-  actorName?: string;
 }
 
 export interface CreateGroupParams {
@@ -96,38 +71,15 @@ const groupApi = {
     api.post('/api/group/deleteGroup', {groupId}),
 
   // Members
-  getGroupMembers: (groupId: string) =>
-    api.get(`/api/group/${groupId}/members`),
-
   addMembers: (groupId: string, members: string[]) =>
     api.post('/api/group/addMembers', {groupId, members}),
 
   removeMembers: (groupId: string, members: string[]) =>
     api.post('/api/group/removeMembers', {groupId, members}),
 
-  // Group activity
-  getGroupActivity: (groupId: string, page: number = 1) =>
-    api.get(`/api/group/${groupId}/activity`, {params: {page}}),
-
   // Group chat
   getGroupMessages: (groupId: string, page: number = 1) =>
     api.get(`/api/group/${groupId}/messages`, {params: {page}}),
-
-  sendGroupMessage: (groupId: string, message: string) =>
-    api.post(`/api/group/${groupId}/messages`, {message}),
-
-  // Group expenses
-  getGroupExpenses: (groupId: string) =>
-    api.get(`/api/split/group/${groupId}/expenses`),
-
-  // User activity feed
-  getUserActivityFeed: (page: number = 1) =>
-    api.get('/api/group/activity/feed', {params: {page}}),
-
-  getUnreadActivityCount: () => api.get('/api/group/activity/unread'),
-
-  markActivityAsRead: (activityId: string) =>
-    api.post('/api/group/activity/read', {activityId}),
 };
 
 export default groupApi;
