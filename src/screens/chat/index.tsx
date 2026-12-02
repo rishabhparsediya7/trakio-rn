@@ -1,6 +1,5 @@
 import 'react-native-get-random-values';
 
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, {useEffect, useState} from 'react';
 import FriendsScreen from './friends';
 import {View} from 'react-native';
@@ -10,7 +9,7 @@ import {StyleSheet} from 'react-native';
 import Header from '@organisms/Header';
 import {useFriendsStore} from '../../store';
 import {initKeys} from './services/chatKeyService';
-import {fetchFriends as fetchFriendsApi} from './services/chatApiService';
+import friendsApi from '../../services/friendsApi';
 
 const ChatScreen = () => {
   const [loading, setLoading] = useState(false);
@@ -19,14 +18,12 @@ const ChatScreen = () => {
   const [friends, setFriends] = useState(cachedFriends);
 
   const fetchFriends = async () => {
-    const userId = await AsyncStorage.getItem('userId');
-    if (!userId) return;
     // Only show loading spinner if we have no cached data
     if (friends.length === 0) {
       setLoading(true);
     }
     try {
-      const data = await fetchFriendsApi(userId);
+      const data = await friendsApi.getFriends();
       setFriends(data);
       setCachedFriends(data); // Persist to local storage
     } catch (error) {

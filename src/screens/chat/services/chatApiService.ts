@@ -101,14 +101,6 @@ export async function decryptReceivedMessage(
 }
 
 /**
- * Fetches the friends list for the current user from the API.
- */
-export async function fetchFriends(userId: string): Promise<any[]> {
-  const resp = await api.get(`/api/chat/getFriends/${userId}`);
-  return resp.data;
-}
-
-/**
  * Fetches the encryption keys for a specific user.
  */
 export async function fetchUserKeys(userId: string): Promise<any> {

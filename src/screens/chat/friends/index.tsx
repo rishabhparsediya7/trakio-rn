@@ -11,7 +11,7 @@ import {
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import {useAuthorizeNavigation} from '../../../navigators/navigators';
 import {createInitialsForImage} from '../../../utils/users';
-import api from '../../../services/api';
+import friendsApi from '../../../services/friendsApi';
 import {useEffect, useState} from 'react';
 import {useChatStore} from '../../../store';
 import {useTheme} from '../../../providers/ThemeContext';
@@ -200,8 +200,7 @@ const FriendsScreen = ({
   const fetchPendingSplinks = async () => {
     setLoadingPending(true);
     try {
-      const resp = await api.get('/api/chat/splink/pending');
-      setPendingSplinks(resp.data || []);
+      setPendingSplinks((await friendsApi.getRequests()).received);
     } catch (error) {
       console.error('Error fetching pending Splinks:', error);
     } finally {
@@ -215,7 +214,7 @@ const FriendsScreen = ({
   ) => {
     setRespondingTo(friendId);
     try {
-      await api.post('/api/chat/splink/response', {friendId, action});
+      await friendsApi.respond(friendId, action);
       fetchPendingSplinks();
       if (action === 'accept') {
         refreshFriends();
