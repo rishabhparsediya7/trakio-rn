@@ -16,7 +16,8 @@ import AppText from '@atoms/AppText';
 import {useTheme} from '../../providers/ThemeContext';
 import {darkTheme, lightTheme} from '../../providers/Theme';
 import {commonStyles} from '../../utils/styles';
-import splitExpenseApi, {SplitExpense} from '../../services/splitExpenseApi';
+import splitApi, {Split} from '../../services/splitApi';
+import friendsApi from '../../services/friendsApi';
 import RupeeIcon from '@atoms/rupeeIcon';
 import {useAuth} from '../../providers/AuthProvider';
 import {createInitialsForImage} from '../../utils/users';
@@ -25,27 +26,7 @@ interface RouteParams {
   splitExpenseId: string;
 }
 
-interface ParticipantDetail {
-  id: string;
-  userId: string;
-  firstName: string;
-  lastName: string;
-  profilePicture?: string;
-  amountOwed: number;
-  amountPaid: number;
-  isPayer: boolean;
-  status: string;
-  settledAt?: string;
-}
-
-interface Settlement {
-  id: string;
-  payerName: string;
-  payeeName: string;
-  amount: number;
-  settledAt: string;
-  note?: string;
-}
+type ParticipantDetail = Split['participants'][number];
 
 const SplitExpenseDetail = () => {
   const navigation = useNavigation<any>();
@@ -56,19 +37,16 @@ const SplitExpenseDetail = () => {
   const colors = theme === 'dark' ? darkTheme : lightTheme;
 
   const [loading, setLoading] = useState(true);
-  const [expense, setExpense] = useState<SplitExpense | null>(null);
-  const [participants, setParticipants] = useState<ParticipantDetail[]>([]);
-  const [settlements, setSettlements] = useState<Settlement[]>([]);
+  const [expense, setExpense] = useState<Split | null>(null);
+  const participants = expense?.participants ?? [];
   const [deleting, setDeleting] = useState(false);
 
   const fetchDetails = async () => {
     setLoading(true);
     try {
-      const response = await splitExpenseApi.getDetails(splitExpenseId);
+      const response = await splitApi.getDetails(splitExpenseId);
       if (response.data.success) {
-        setExpense(response.data.data as any);
-        setParticipants((response.data.data as any).participants || []);
-        setSettlements((response.data.data as any).settlements || []);
+        setExpense(response.data.data);
       }
     } catch (error) {
       console.error('Error fetching split expense details:', error);
@@ -93,7 +71,7 @@ const SplitExpenseDetail = () => {
           onPress: async () => {
             setDeleting(true);
             try {
-              const response = await splitExpenseApi.delete(splitExpenseId);
+              const response = await splitApi.delete(splitExpenseId);
               if (response.data.success) {
                 Alert.alert('Deleted', 'Split expense has been deleted');
                 navigation.goBack();
@@ -114,17 +92,20 @@ const SplitExpenseDetail = () => {
     );
   };
 
-  const handleSettle = (participant: ParticipantDetail) => {
-    const payer = participants.find(p => p.isPayer);
-    if (!payer) return;
-
+  // Payments cover the whole balance with a person, not a single expense.
+  const handleSettle = async (participant: ParticipantDetail) => {
+    const {people} = await friendsApi.getPeople();
+    const balance =
+      people.find(person => person.friendId === participant.userId)?.balance ??
+      0;
+    if (balance === 0) {
+      Alert.alert('All settled', `You and ${participant.name} are even`);
+      return;
+    }
     navigation.navigate('SettlementScreen', {
-      splitExpenseId,
       friendId: participant.userId,
-      friendName: `${participant.firstName} ${participant.lastName}`,
-      amountOwed: participant.amountOwed - participant.amountPaid,
-      payerId: participant.userId,
-      payeeId: payer.userId,
+      friendName: participant.name,
+      amountOwed: Math.abs(balance),
     });
   };
 
@@ -134,9 +115,9 @@ const SplitExpenseDetail = () => {
       firstName: participant.firstName,
       lastName: participant.lastName,
       image: participant.profilePicture || '',
-      lastMessage: `Reminder: You owe ₹${(
-        participant.amountOwed - participant.amountPaid
-      ).toFixed(2)} for "${expense?.description}"`,
+      lastMessage: `Reminder: your share is ₹${participant.amountOwed.toFixed(
+        2,
+      )} for "${expense?.description}"`,
       lastMessageTime: new Date().toISOString(),
     });
   };
@@ -146,8 +127,7 @@ const SplitExpenseDetail = () => {
   };
 
   const payer = participants.find(p => p.isPayer);
-  const isCreator = expense?.createdBy === user?.userId;
-  const canDelete = isCreator && expense?.status === 'pending';
+  const canDelete = expense?.canEdit;
 
   const styles = StyleSheet.create({
     container: {
@@ -310,13 +290,6 @@ const SplitExpenseDetail = () => {
     );
   }
 
-  const statusColor =
-    expense.status === 'settled'
-      ? colors.positive
-      : expense.status === 'partially_settled'
-      ? '#f59e0b'
-      : '#3b82f6';
-
   return (
     <View style={styles.container}>
       <Header
@@ -341,18 +314,6 @@ const SplitExpenseDetail = () => {
               year: 'numeric',
             })}
           </AppText>
-          <View
-            style={[styles.statusBadge, {backgroundColor: statusColor + '30'}]}>
-            <AppText
-              weight="semiBold"
-              style={[styles.statusText, {color: statusColor}]}>
-              {expense.status === 'settled'
-                ? '✓ Settled'
-                : expense.status === 'partially_settled'
-                ? 'Partially Settled'
-                : 'Pending'}
-            </AppText>
-          </View>
         </View>
 
         {/* Paid By */}
@@ -399,12 +360,9 @@ const SplitExpenseDetail = () => {
           {participants
             .filter(p => !p.isPayer)
             .map(participant => {
-              const remaining = participant.amountOwed - participant.amountPaid;
-              const isSettled = participant.status === 'settled';
-              const canSettle = !isSettled && payer?.userId === user?.userId;
-
               const renderRightActions = () => {
-                if (isSettled) return null;
+                // Only the person owed can settle or remind from here.
+                if (payer?.userId !== user?.userId) return null;
                 return (
                   <View style={styles.actionButtons}>
                     <TouchableOpacity
@@ -423,7 +381,7 @@ const SplitExpenseDetail = () => {
 
               return (
                 <Swipeable
-                  key={participant.id}
+                  key={participant.userId}
                   renderRightActions={renderRightActions}
                   overshootRight={false}>
                   <View style={styles.participantCard}>
@@ -431,13 +389,11 @@ const SplitExpenseDetail = () => {
                       style={[
                         styles.participantAvatar,
                         {
-                          backgroundColor: isSettled
-                            ? colors.positive + '20'
-                            : colors.primary + '20',
+                          backgroundColor: colors.primary + '20',
                         },
                       ]}>
                       <AppText
-                        color={isSettled ? colors.positive : colors.primary}
+                        color={colors.primary}
                         weight="semiBold">
                         {createInitialsForImage(
                           `${participant.firstName} ${participant.lastName}`,
@@ -453,16 +409,14 @@ const SplitExpenseDetail = () => {
                         {participant.userId === user?.userId && ' (You)'}
                       </AppText>
                       <AppText variant="sm" style={styles.participantStatus}>
-                        {isSettled
-                          ? '✓ Settled'
-                          : `Owes ₹${remaining.toFixed(2)}`}
+                        Share ₹{participant.amountOwed.toFixed(2)}
                       </AppText>
                     </View>
                     <View style={styles.participantAmount}>
                       <RupeeIcon
                         amount={participant.amountOwed}
                         size={14}
-                        color={isSettled ? colors.positive : colors.text}
+                        color={colors.text}
                       />
                     </View>
                   </View>
@@ -471,36 +425,6 @@ const SplitExpenseDetail = () => {
             })}
         </View>
 
-        {/* Settlement History */}
-        {settlements.length > 0 && (
-          <View style={styles.section}>
-            <AppText variant="lg" weight="semiBold" style={styles.sectionTitle}>
-              Settlement History
-            </AppText>
-            {settlements.map(settlement => (
-              <View key={settlement.id} style={styles.settlementCard}>
-                <Icon name="check-circle" size={24} color={colors.positive} />
-                <View style={styles.settlementInfo}>
-                  <AppText
-                    variant="lg"
-                    weight="medium"
-                    style={styles.settlementText}>
-                    {settlement.payerName} paid {settlement.payeeName}
-                  </AppText>
-                  <AppText variant="sm" style={styles.settlementDate}>
-                    {new Date(settlement.settledAt).toLocaleDateString('en-IN')}
-                    {settlement.note && ` • ${settlement.note}`}
-                  </AppText>
-                </View>
-                <RupeeIcon
-                  amount={settlement.amount}
-                  size={14}
-                  color={colors.positive}
-                />
-              </View>
-            ))}
-          </View>
-        )}
       </ScrollView>
 
       {/* Sticky Delete Button Footer */}

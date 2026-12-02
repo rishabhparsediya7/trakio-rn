@@ -6,32 +6,31 @@ import Header from '@organisms/Header';
 import AppText from '@atoms/AppText';
 import SegmentedControl from '@molecules/SegmentedControl';
 import RupeeIcon from '@atoms/rupeeIcon';
-import {useAuth} from '../../providers/AuthProvider';
 import {lightTheme} from '../../providers/Theme';
-import splitExpenseApi, {SplitExpense} from '../../services/splitExpenseApi';
+import splitApi, {Entry} from '../../services/splitApi';
 import {commonStyles} from '../../utils/styles';
 
-const filterOptions = ['All', 'You Owe', 'Owed to You', 'Settled'];
+const filterOptions = ['All', 'You Owe', 'Owed to You', 'Payments'];
 
 const SplitExpenseList = () => {
   const navigation = useNavigation<any>();
   const route = useRoute<any>();
-  const {user} = useAuth();
   const colors = lightTheme;
   const filterFriendId = route.params?.filterFriendId as string | undefined;
   const friendName = route.params?.friendName as string | undefined;
 
-  const [expenses, setExpenses] = useState<SplitExpense[]>([]);
+  const [expenses, setExpenses] = useState<Entry[]>([]);
   const [loading, setLoading] = useState(false);
   const [selectedFilter, setSelectedFilter] = useState<string>('All');
 
   const fetchExpenses = async () => {
     setLoading(true);
     try {
-      const response = await splitExpenseApi.getList();
-      if (response.data.success) {
-        setExpenses(response.data.data);
-      }
+      const response = await splitApi.getEntries({
+        friendId: filterFriendId,
+        limit: 100,
+      });
+      setExpenses(response.data.data.entries);
     } catch (error) {
       console.error('Error fetching split expenses:', error);
     } finally {
@@ -45,77 +44,25 @@ const SplitExpenseList = () => {
     }, []),
   );
 
-  const getFilteredExpenses = () => {
-    if (!user?.userId) return expenses;
-
-    return expenses.filter(expense => {
-      if (
-        filterFriendId &&
-        !expense.participants?.some(p => p.userId === filterFriendId)
-      ) {
-        return false;
-      }
-
-      if (selectedFilter === 'All') return true;
-      if (selectedFilter === 'Settled') return expense.status === 'settled';
-
-      const userParticipantIndex = expense.participants?.findIndex(
-        p => p.userId === user.userId,
-      );
-      const userParticipant =
-        userParticipantIndex > -1
-          ? expense.participants[userParticipantIndex]
-          : null;
-
-      if (selectedFilter === 'You Owe') {
-        // You owe money if you are a participant, you DID NOT pay the full amount,
-        // and your owed amount is greater than your paid amount.
-        return (
-          userParticipant &&
-          !userParticipant.isPayer &&
-          userParticipant.status !== 'settled' &&
-          userParticipant.amountOwed > (userParticipant.amountPaid ?? 0)
-        );
-      }
-
-      if (selectedFilter === 'Owed to You') {
-        // Money is owed to you if you are the payer, and the expense is not fully settled
-        return (
-          userParticipant &&
-          userParticipant.isPayer &&
-          expense.status !== 'settled'
-        );
-      }
-
+  const getFilteredExpenses = () =>
+    expenses.filter(entry => {
+      if (selectedFilter === 'You Owe') return entry.yourEffect < 0;
+      if (selectedFilter === 'Owed to You') return entry.yourEffect > 0;
+      if (selectedFilter === 'Payments') return entry.kind === 'payment';
       return true;
     });
-  };
 
-  const getAmountDisplay = (expense: SplitExpense) => {
-    if (!user?.userId) return {amount: 0, type: 'neutral'};
+  const getAmountDisplay = (entry: Entry) => ({
+    amount: entry.kind === 'payment' ? entry.amount : Math.abs(entry.yourEffect),
+    type:
+      entry.yourEffect > 0
+        ? 'positive'
+        : entry.yourEffect < 0
+        ? 'negative'
+        : 'neutral',
+  });
 
-    const participant = expense.participants?.find(
-      p => p.userId === user.userId,
-    );
-
-    if (participant?.isPayer) {
-      // User paid, calculate what others owe them
-      const totalOwed =
-        expense.participants
-          ?.filter(p => !p.isPayer && p.status !== 'settled')
-          .reduce((sum, p) => sum + (p.amountOwed - (p.amountPaid || 0)), 0) ||
-        0;
-      return {amount: totalOwed, type: 'positive'};
-    } else if (participant) {
-      // User owes money
-      const remaining = participant.amountOwed - (participant.amountPaid || 0);
-      return {amount: remaining, type: remaining > 0 ? 'negative' : 'neutral'};
-    }
-
-    return {amount: 0, type: 'neutral'};
-  };
-
-  const renderExpenseCard = ({item}: {item: SplitExpense}) => {
+  const renderExpenseCard = ({item}: {item: Entry}) => {
     const themeColors = lightTheme;
     const {amount, type} = getAmountDisplay(item);
     const amountColor =
@@ -131,16 +78,21 @@ const SplitExpenseList = () => {
           localStyles.card,
           {backgroundColor: themeColors.cardBackground},
         ]}
+        disabled={item.kind === 'payment'}
         onPress={() =>
           navigation.navigate('SplitExpenseDetail', {splitExpenseId: item.id})
         }>
         <View style={localStyles.cardHeader}>
           <View style={localStyles.cardTitleSection}>
             <AppText variant="lg" numberOfLines={1}>
-              {item.description}
+              {item.kind === 'payment'
+                ? `${item.paidByName} paid ${item.paidToName}`
+                : item.description}
             </AppText>
             <AppText variant="md" style={{color: themeColors.mutedText}}>
-              by {item.creatorName || 'You'}
+              {item.kind === 'payment'
+                ? item.description || 'Payment'
+                : `paid by ${item.paidByName}`}
             </AppText>
           </View>
           <View style={localStyles.cardAmountSection}>
@@ -166,39 +118,8 @@ const SplitExpenseList = () => {
               size={14}
               color={themeColors.mutedText}
             />{' '}
-            {item.participants?.length || 0} people
+            {item.groupName || 'Just you two'}
           </AppText>
-          <View
-            style={[
-              localStyles.statusBadge,
-              {
-                backgroundColor:
-                  item.status === 'settled'
-                    ? colors.positive + '20'
-                    : item.status === 'partially_settled'
-                    ? colors.accent + '20'
-                    : colors.primary + '20',
-              },
-            ]}>
-            <AppText
-              variant="md"
-              style={[
-                {
-                  color:
-                    item.status === 'settled'
-                      ? colors.success
-                      : item.status === 'partially_settled'
-                      ? '#f59e0b'
-                      : '#3b82f6',
-                },
-              ]}>
-              {item.status === 'settled'
-                ? 'Settled'
-                : item.status === 'partially_settled'
-                ? 'Partial'
-                : 'Pending'}
-            </AppText>
-          </View>
         </View>
       </TouchableOpacity>
     );

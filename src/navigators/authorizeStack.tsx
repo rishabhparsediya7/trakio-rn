@@ -55,12 +55,9 @@ export type AuthorizeNavigationStackList = {
   CreateSplitExpense: {preselectedFriends?: string[]} | undefined;
   SplitExpenseDetail: {splitExpenseId: string};
   SettlementScreen: {
-    splitExpenseId: string;
     friendId: string;
     friendName: string;
     amountOwed: number;
-    payerId: string;
-    payeeId: string;
   };
   Balances: undefined;
   QuickAddExpense: undefined;

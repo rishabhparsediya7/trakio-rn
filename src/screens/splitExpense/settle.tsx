@@ -16,22 +16,18 @@ import Header from '@organisms/Header';
 import {useTheme} from '../../providers/ThemeContext';
 import {darkTheme, lightTheme} from '../../providers/Theme';
 import {commonStyles} from '../../utils/styles';
-import splitExpenseApi from '../../services/splitExpenseApi';
+import splitApi from '../../services/splitApi';
 
 interface RouteParams {
-  splitExpenseId: string;
   friendId: string;
   friendName: string;
   amountOwed: number;
-  payerId: string;
-  payeeId: string;
 }
 
 const SettlementScreen = () => {
   const navigation = useNavigation<any>();
   const route = useRoute();
-  const {splitExpenseId, friendId, friendName, amountOwed, payerId, payeeId} =
-    route.params as RouteParams;
+  const {friendId, friendName, amountOwed} = route.params as RouteParams;
   const {theme} = useTheme();
   const colors = theme === 'dark' ? darkTheme : lightTheme;
 
@@ -52,10 +48,8 @@ const SettlementScreen = () => {
 
     setSubmitting(true);
     try {
-      const response = await splitExpenseApi.settleUp({
-        splitExpenseId,
-        payerId,
-        payeeId,
+      const response = await splitApi.settle({
+        friendId,
         amount: settleAmount,
         note: note.trim() || undefined,
       });
