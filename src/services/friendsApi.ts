@@ -1,3 +1,4 @@
+import {timeOf} from '../ui/format';
 import api from './api';
 
 export interface FriendBalance {
@@ -46,9 +47,7 @@ const friendsApi = {
     const {people} = await friendsApi.getPeople();
     return people
       .filter(person => person.isFriend)
-      .sort((a, b) =>
-        (b.lastMessageTime ?? '').localeCompare(a.lastMessageTime ?? ''),
-      );
+      .sort((a, b) => timeOf(b.lastMessageTime) - timeOf(a.lastMessageTime));
   },
 
   getRequests: async () => {

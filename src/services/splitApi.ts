@@ -20,6 +20,7 @@ export interface SplitInput {
 }
 
 export interface Split {
+  categoryId: number | null;
   id: string;
   description: string;
   totalAmount: number;
@@ -32,6 +33,7 @@ export interface Split {
   paidByName: string;
   createdBy: string;
   createdByName: string;
+  createdAt: string;
   canEdit: boolean;
   participants: {
     userId: string;
@@ -62,6 +64,10 @@ export interface Entry {
   paidToName: string | null;
   batchId: string | null;
   yourShare: number;
+  /** Only when listed with a friend: their share of an expense. */
+  theirShare: number | null;
+  /** When it was added; where it sits in a chat. */
+  addedAt: string;
   /** Above zero: you lent this much. Below: you borrowed it. */
   yourEffect: number;
 }
@@ -71,6 +77,9 @@ const splitApi = {
 
   getDetails: (id: string) =>
     api.get<{success: boolean; data: Split}>(`/api/split/details/${id}`),
+
+  update: (id: string, data: Omit<SplitInput, 'groupId'>) =>
+    api.put(`/api/split/${id}`, data),
 
   delete: (id: string) => api.delete(`/api/split/${id}`),
 
@@ -87,8 +96,27 @@ const splitApi = {
     ),
 
   /** Without an amount it settles everything between you and this person. */
-  settle: (data: {friendId: string; amount?: number; note?: string}) =>
-    api.post('/api/split/settle', data),
+  settle: async (data: {
+    friendId: string;
+    groupId?: string | null;
+    amount?: number;
+    note?: string;
+  }) =>
+    (await api.post('/api/split/settle', data)).data.data as {
+      batchId: string;
+      payments: {
+        id: string;
+        groupId: string | null;
+        payerId: string;
+        payeeId: string;
+        amount: number;
+      }[];
+    },
+
+  /** Takes back a whole settle-up. */
+  undoSettle: (batchId: string) => api.delete(`/api/split/settle/${batchId}`),
+
+  remind: (friendId: string) => api.post('/api/split/remind', {friendId}),
 };
 
 export default splitApi;
