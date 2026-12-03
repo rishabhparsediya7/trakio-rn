@@ -2,16 +2,74 @@ import React, {useEffect, useState} from 'react';
 import {View} from 'react-native';
 import {errorText} from '../../hooks/useLoad';
 import {useTokens} from '../../providers/ThemeContext';
-import friendsApi from '../../services/friendsApi';
+import friendsApi, {Relation, Suggestion} from '../../services/friendsApi';
 import peopleApi, {FoundPerson} from '../../services/peopleApi';
-import {Avatar, Button, SearchField, Sheet, T, Tap, useSnack} from '../../ui';
+import {
+  Avatar,
+  Button,
+  Cookie,
+  Field,
+  Icon,
+  SearchField,
+  Sheet,
+  T,
+  cookiePath,
+  useSnack,
+} from '../../ui';
+import {RelationAction, useFriendActions} from './friendActions';
 
 const isEmail = (text: string) =>
   /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text.trim());
 
+/** "meera.iyer@x.com" → "Meera Iyer", a starting point for their name. */
+const nameFromEmail = (email: string) =>
+  email
+    .split('@')[0]
+    .replace(/[._-]+/g, ' ')
+    .replace(/\d+/g, '')
+    .trim()
+    .replace(/\b\w/g, c => c.toUpperCase());
+
+type Row = {
+  id: string;
+  name: string;
+  first: string;
+  photo: string | null;
+  sub: string;
+  relation: Relation;
+  isPlaceholder: boolean;
+};
+
+const fromSuggestion = (s: Suggestion): Row => ({
+  id: s.id,
+  name: s.name,
+  first: s.firstName,
+  photo: s.profilePicture,
+  sub:
+    s.relation === 'received'
+      ? 'Wants to be friends'
+      : s.groups ?? (s.isPlaceholder ? 'Not on Trakio yet' : 'Just you two'),
+  relation: s.relation,
+  isPlaceholder: s.isPlaceholder,
+});
+
+const fromFound = (p: FoundPerson): Row => ({
+  id: p.id,
+  name: `${p.firstName} ${p.lastName}`.trim(),
+  first: p.firstName,
+  photo: p.profilePicture,
+  sub:
+    p.relation === 'received'
+      ? 'Wants to be friends'
+      : p.email ?? (p.isPlaceholder ? 'Not on Trakio yet' : 'On Trakio'),
+  relation: p.relation ?? null,
+  isPlaceholder: p.isPlaceholder,
+});
+
 /**
- * Find someone by their full email or phone and send a friend request. If the
- * email isn't on Trakio yet, they're added as invited so you can split now.
+ * Add a friend: people you already split with first, then anyone by their
+ * full email or phone. An email that isn't on Trakio becomes an invite: they
+ * get a link, and you're friends as soon as they join.
  */
 export const AddFriendSheet = ({
   visible,
@@ -25,20 +83,35 @@ export const AddFriendSheet = ({
   const t = useTokens();
   const say = useSnack();
   const [query, setQuery] = useState('');
-  const [found, setFound] = useState<FoundPerson[]>([]);
-  const [busy, setBusy] = useState<string | null>(null);
+  const [found, setFound] = useState<FoundPerson[] | null>(null);
+  const [suggested, setSuggested] = useState<Suggestion[]>([]);
+  const [name, setName] = useState('');
+  const [inviting, setInviting] = useState(false);
+  const [round, setRound] = useState(0);
+  const q = query.trim();
+  const searching = q.length >= 3;
+
+  const changed = () => {
+    setRound(r => r + 1);
+    onChanged();
+  };
+  const act = useFriendActions(changed);
 
   useEffect(() => {
     if (!visible) {
       setQuery('');
-      setFound([]);
+      setFound(null);
+      return;
     }
-  }, [visible]);
+    friendsApi
+      .getSuggestions()
+      .then(setSuggested)
+      .catch(() => setSuggested([]));
+  }, [visible, round]);
 
   useEffect(() => {
-    const q = query.trim();
-    if (q.length < 3) {
-      setFound([]);
+    if (!searching) {
+      setFound(null);
       return;
     }
     const timer = setTimeout(() => {
@@ -48,126 +121,212 @@ export const AddFriendSheet = ({
         .catch(() => setFound([]));
     }, 400);
     return () => clearTimeout(timer);
-  }, [query]);
+  }, [q, searching, round]);
 
-  const request = async (person: FoundPerson) => {
-    setBusy(person.id);
-    try {
-      await friendsApi.sendRequest(person.id);
-      say(`Request sent to ${person.firstName}`);
-      onChanged();
-      onClose();
-    } catch (e) {
-      say(errorText(e, 'Could not send the request'));
-    } finally {
-      setBusy(null);
-    }
-  };
+  useEffect(() => {
+    setName(isEmail(q) ? nameFromEmail(q) : '');
+  }, [q]);
 
   const invite = async () => {
-    setBusy('invite');
+    setInviting(true);
     try {
-      const person = await peopleApi.invite(query.trim());
+      const {person, result} = await friendsApi.invite(q, name.trim());
       say(
-        person.isNew
-          ? `${query.trim()} is invited. Split with them any time.`
-          : `${person.firstName} is already here`,
+        result === 'invited'
+          ? `Invite sent to ${person.firstName}`
+          : result === 'friend'
+          ? `You and ${person.firstName} are friends now`
+          : `Request sent to ${person.firstName}`,
       );
       onChanged();
       onClose();
     } catch (e) {
       say(errorText(e, 'Could not invite them'));
     } finally {
-      setBusy(null);
+      setInviting(false);
     }
   };
 
+  const action = (row: Row) => (
+    <RelationAction
+      relation={row.relation}
+      isPlaceholder={row.isPlaceholder}
+      loading={act.busy === row.id}
+      onAdd={() => act.add(row.id, row.first)}
+      onAccept={() => act.accept(row.id, row.first)}
+    />
+  );
+
+  const list = (rows: Row[]) => (
+    <View>
+      {rows.map((row, i) => (
+        <View
+          key={row.id}
+          style={{
+            height: 72,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 12,
+            borderTopWidth: i ? 1 : 0,
+            borderTopColor: t.line,
+          }}>
+          <Avatar
+            id={row.id}
+            name={row.name}
+            photo={row.photo}
+            size={48}
+            fill={t.surface2}
+            ink={t.text}
+          />
+          <View style={{flex: 1, minWidth: 0}}>
+            <T v="bodySemi" numberOfLines={1}>
+              {row.name}
+            </T>
+            <T v="label" color={t.muted} numberOfLines={1}>
+              {row.sub}
+            </T>
+          </View>
+          {action(row)}
+        </View>
+      ))}
+    </View>
+  );
+
+  const rows = (found ?? []).map(fromFound);
+  // One stranger found by their exact email or number gets a bigger card.
+  const single = rows.length === 1 && found?.[0] && !found[0].isKnown;
+  const missing =
+    isEmail(q) &&
+    found !== null &&
+    !found.some(p => p.email?.toLowerCase() === q.toLowerCase());
+
   return (
     <Sheet visible={visible} onClose={onClose} label="Add a friend">
-      <T v="h2">Add a friend</T>
+      <View style={{gap: 4}}>
+        <T v="h2">Add a friend</T>
+        <T v="label" color={t.muted}>
+          Friends can message you and see the splits you share.
+        </T>
+      </View>
       <SearchField
-        placeholder="Email or phone number"
+        placeholder="Name, email or phone"
         value={query}
         onChangeText={setQuery}
-        autoFocus
         autoCapitalize="none"
         keyboardType="email-address"
       />
-      {found.length > 0 ? (
-        <View
-          style={{
-            borderRadius: 24,
-            backgroundColor: t.surface2,
-            overflow: 'hidden',
-          }}>
-          {found.slice(0, 4).map((p, i) => {
-            const name = `${p.firstName} ${p.lastName}`.trim();
-            return (
-              <View
-                key={p.id}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 12,
-                  paddingHorizontal: 16,
-                  height: 72,
-                  borderTopWidth: i ? 1 : 0,
-                  borderTopColor: t.line,
-                }}>
-                <Avatar
-                  id={p.id}
-                  name={name}
-                  photo={p.profilePicture}
-                  size={44}
-                  fill={t.brandC}
-                  ink={t.onBrandC}
-                />
-                <View style={{flex: 1}}>
-                  <T v="bodySemi" numberOfLines={1}>
-                    {name}
-                  </T>
-                  {p.email ? (
-                    <T v="label" color={t.muted} numberOfLines={1}>
-                      {p.email}
-                    </T>
-                  ) : null}
-                </View>
-                <Tap
-                  onPress={() => request(p)}
-                  disabled={!!busy}
-                  style={{
-                    height: 44,
-                    paddingHorizontal: 16,
-                    borderRadius: 18,
-                    backgroundColor: t.brand,
-                    justifyContent: 'center',
-                  }}>
-                  <T v="labelSemi" color={t.onBrand}>
-                    Add
-                  </T>
-                </Tap>
-              </View>
-            );
-          })}
+
+      {!searching && suggested.length > 0 ? (
+        <View>
+          <T v="labelSemi" color={t.muted} style={{paddingBottom: 4}}>
+            Suggested
+          </T>
+          {list(suggested.slice(0, 5).map(fromSuggestion))}
         </View>
       ) : null}
-      {isEmail(query) &&
-      !found.some(
-        p => p.email?.toLowerCase() === query.trim().toLowerCase(),
-      ) ? (
-        <Button
-          label={`Invite ${query.trim()}`}
-          tone="tonal"
-          icon="plus"
-          onPress={invite}
-          loading={busy === 'invite'}
-        />
-      ) : (
+
+      {searching && single ? (
+        <View
+          style={{
+            padding: 18,
+            gap: 16,
+            borderRadius: 28,
+            backgroundColor: t.surface2,
+          }}>
+          <View style={{flexDirection: 'row', alignItems: 'center', gap: 14}}>
+            <Avatar
+              id={rows[0].id}
+              name={rows[0].name}
+              photo={rows[0].photo}
+              size={64}
+              fill={t.brandC}
+              ink={t.onBrandC}
+              textSize={20}
+            />
+            <View style={{flex: 1, minWidth: 0, gap: 2}}>
+              <T v="title" numberOfLines={1}>
+                {rows[0].name}
+              </T>
+              <T v="label" color={t.muted} numberOfLines={1}>
+                {rows[0].sub}
+              </T>
+            </View>
+          </View>
+          {rows[0].relation === null ? (
+            <Button
+              label="Send friend request"
+              icon="addUser"
+              height={56}
+              loading={act.busy === rows[0].id}
+              onPress={() => act.add(rows[0].id, rows[0].first)}
+            />
+          ) : (
+            <View style={{alignItems: 'center'}}>{action(rows[0])}</View>
+          )}
+        </View>
+      ) : searching && rows.length > 0 ? (
+        list(rows.slice(0, 4))
+      ) : null}
+
+      {searching && missing ? (
+        <View
+          style={{
+            padding: 20,
+            gap: 14,
+            borderRadius: 28,
+            backgroundColor: t.brandC,
+          }}>
+          <Cookie size={56} path={cookiePath(8, 4)} fill={t.onBrandC}>
+            <Icon name="mail" color={t.brandC} size={24} weight={2.2} />
+          </Cookie>
+          <View style={{gap: 6}}>
+            <T v="h2" color={t.onBrandC}>
+              Not on Trakio yet
+            </T>
+            <T v="body" color={t.onBrandC}>
+              We’ll email them a link to join. You can split with them right
+              away, and you’re friends as soon as they sign up.
+            </T>
+          </View>
+          <Field
+            placeholder="Their name"
+            value={name}
+            onChangeText={setName}
+            style={{backgroundColor: t.surface}}
+          />
+          <Button
+            label={`Invite ${name.trim().split(' ')[0] || 'them'}`}
+            icon="mail"
+            height={56}
+            loading={inviting}
+            onPress={invite}
+          />
+        </View>
+      ) : null}
+
+      {searching && found !== null && rows.length === 0 && !missing ? (
         <T v="label" color={t.muted} style={{textAlign: 'center'}}>
-          Type their full email or phone number. People you share a group with
-          show up by name.
+          No one found. Try their full email or phone number.
         </T>
-      )}
+      ) : null}
+
+      {!searching ? (
+        <View
+          style={{
+            padding: 14,
+            borderRadius: 22,
+            backgroundColor: t.surface2,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 12,
+          }}>
+          <Icon name="lock" color={t.muted} size={20} weight={2.1} />
+          <T v="label" color={t.muted} style={{flex: 1}}>
+            Someone new? Type their full email or phone number. We never list
+            strangers.
+          </T>
+        </View>
+      ) : null}
     </Sheet>
   );
 };

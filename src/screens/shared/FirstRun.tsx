@@ -2,7 +2,7 @@ import React, {useState} from 'react';
 import {TextInput, useWindowDimensions, View} from 'react-native';
 import {errorText} from '../../hooks/useLoad';
 import {useTokens} from '../../providers/ThemeContext';
-import peopleApi from '../../services/peopleApi';
+import friendsApi from '../../services/friendsApi';
 import {font, type} from '../../theme/type';
 import {Cookie, Icon, IconName, T, Tap, cookiePath, useSnack} from '../../ui';
 
@@ -263,11 +263,13 @@ export const InviteCard = ({
     }
     setBusy(true);
     try {
-      const p = await peopleApi.invite(email.trim());
+      const {person, result} = await friendsApi.invite(email.trim());
       say(
-        p.isNew
+        result === 'invited'
           ? `Invite sent to ${email.trim()}`
-          : `${p.firstName} is already on Trakio`,
+          : result === 'friend'
+          ? `You and ${person.firstName} are friends now`
+          : `${person.firstName} is on Trakio. Request sent.`,
       );
       setEmail('');
       onDone();
