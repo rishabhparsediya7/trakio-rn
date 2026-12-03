@@ -1,3 +1,4 @@
+import {toDate} from '../ui/format';
 import {months} from '../constants';
 
 // Get date in YYYY-MM-DD format
@@ -15,7 +16,7 @@ export const formatDateToDMY = (date: Date): string => {
 
 // Get the Monday of the week for any given date
 export const getMonday = (date: Date): Date => {
-  const d = new Date(date);
+  const d = toDate(date);
   const day = d.getDay();
   const diff = d.getDate() - day + (day === 0 ? -6 : 1); // adjust when day is sunday
   return new Date(d.setDate(diff));
@@ -90,7 +91,7 @@ export const getMonthStartAndEndDates = () => {
 };
 
 export const getChatDateLabel = (dateStr: string): string => {
-  const date = new Date(dateStr);
+  const date = toDate(dateStr);
   if (isNaN(date.getTime())) return '';
 
   const now = new Date();
