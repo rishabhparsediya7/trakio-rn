@@ -1,6 +1,12 @@
 import {timeOf} from '../ui/format';
 import api from './api';
 
+/** Where you stand with someone: friends, or a request one of you sent. */
+export type Relation = 'friend' | 'sent' | 'received' | null;
+
+/** What asking someone turned into. */
+export type RequestResult = 'sent' | 'invited' | 'friend';
+
 export interface FriendBalance {
   friendId: string;
   firstName: string;
@@ -10,6 +16,7 @@ export interface FriendBalance {
   image: string | null;
   isFriend: boolean;
   isPlaceholder: boolean;
+  relation: Relation;
   /** Above zero: they owe you. */
   balance: number;
   parts: {groupId: string | null; groupName: string | null; amount: number}[];
@@ -29,7 +36,22 @@ export interface FriendRequest {
   firstName: string;
   lastName: string;
   profilePicture: string | null;
+  /** Not on Trakio yet: an invite sent by email. */
+  isPlaceholder: boolean;
+  createdAt: string | null;
   status: string;
+}
+
+export interface Suggestion {
+  id: string;
+  name: string;
+  firstName: string;
+  lastName: string;
+  profilePicture: string | null;
+  isPlaceholder: boolean;
+  relation: Relation;
+  /** Groups you share, comma separated. */
+  groups: string | null;
 }
 
 const friendsApi = {
@@ -58,8 +80,24 @@ const friendsApi = {
     };
   },
 
-  sendRequest: (friendId: string) =>
-    api.post('/api/friends/request', {friendId}),
+  /** People you split with, or who asked you, who aren't friends yet. */
+  getSuggestions: async () =>
+    (await api.get('/api/friends/suggestions')).data.data as Suggestion[],
+
+  /** Asks to be friends; accepts if they asked first; re-sends an email invite. */
+  sendRequest: async (friendId: string) =>
+    (await api.post('/api/friends/request', {friendId})).data.data
+      .result as RequestResult,
+
+  /** Adds someone by email: a request, or an invite if they aren't on Trakio. */
+  invite: async (email: string, name?: string) =>
+    (await api.post('/api/friends/invite', {email, name})).data.data as {
+      person: {id: string; firstName: string; lastName: string};
+      result: RequestResult;
+    },
+
+  /** Takes back a request or invite you sent. */
+  cancel: (friendId: string) => api.post('/api/friends/cancel', {friendId}),
 
   respond: (friendId: string, action: 'accept' | 'reject') =>
     api.post('/api/friends/respond', {friendId, action}),
