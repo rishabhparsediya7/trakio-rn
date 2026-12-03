@@ -1,233 +1,130 @@
-# HomeManagerRN
+# Trakio
 
-HomeManagerRN is a React Native mobile application for managing household tasks, expenses, and shared responsibilities among family members or roommates.
+Trakio is a split-expense app with a personal money tracker built in. You split a dinner, a trip or the rent with friends and groups, the app works out who owes whom, and you settle up. Every split also lands in your own spending, so "My money" shows what you really spent this month, your share of splits included.
 
-## 🚀 Features
+This repository is the **Android app** (React Native). The API lives in a separate repository, [trakio-b](https://github.com/rishabhparsediya7/trakio-b); its README covers the server, the database and the balance engine.
 
-- Task management
-- Expense tracking
-- Shared responsibilities
-- User authentication
-- Cross-platform support (iOS & Android)
+- [The product](#the-product)
+- [Run it locally](#run-it-locally)
+- [How the app is built](#how-the-app-is-built)
+- [Design system](#design-system)
+- [Working on it](#working-on-it)
+- [What's next](#whats-next)
 
-## 📋 Prerequisites
+## The product
 
-- Node.js (v16 or later)
-- npm or Yarn
-- React Native CLI
-- Xcode (for iOS development)
-- Android Studio (for Android development)
-- CocoaPods (for iOS)
-- Watchman (recommended for macOS users)
+**Splitting comes first, money management is a module.** Splitting brings people in (whoever owes you money has a reason to install), and tracking keeps them, because a split is already a categorised expense.
 
-## 🛠 Installation
+The core loop: **add an expense → people see it (or get invited) → balances update → settle up.** A feature is worth building if it shortens that loop or gives someone who isn't using the app yet a reason to join.
 
-1. **Clone the repository**
-   ```sh
-   git clone https://github.com/yourusername/HomeManagerRN.git
-   cd HomeManagerRN
-   ```
+### Screens
 
-2. **Install dependencies**
-   ```sh
-   # Using npm
-   npm install
-   
-   # OR using Yarn
-   yarn install
-   ```
+| Where | What it does |
+| --- | --- |
+| **Home** | Your overall balance, the people behind it as "cookie" bubbles sized by amount, the one next thing to do (pay or remind), and a "My money" card. A new account gets a first-run screen instead. |
+| **Groups** | Your groups with your balance in each. A group has **Expenses**, **Balances** (who owes whom, with simplify debts), **Totals** and **Chat** tabs, plus settings and members. |
+| **Split** (the big + in the tab bar) | Amount on a keypad, what it was for, who's in (a group or people), who paid, and how: equally, exact amounts, percentages, shares or equal plus extras. Also adds a personal expense. |
+| **Friends** | Everyone you share money with, friend requests, and adding people by email. People who haven't joined yet are kept as invited placeholders, and their balance is waiting for them when they sign up. |
+| **Person sheet** | Tap anyone: your balance with them, split by group, then the one action that fits: slide to mark that you paid, remind them, or start a split. |
+| **Chat with a friend** | Everything between you two as a chat: their splits and payments as cards on the side of whoever paid, mixed in with end-to-end encrypted messages, with Split, Settle and Remind at the bottom. |
+| **Activity** | What happened in your groups and splits, plus your inbox (friend requests, reminders), with an unread dot on the tab. |
+| **My money** | This month's budget, income and what's left; spending by category; the full list (personal and your split shares); a PDF report. A group's CSV export is in its settings. |
+| **Profile** | Name, photo, theme (System, Light or Dark), notifications, password, export, sign out. |
 
-3. **Install iOS dependencies**
-   ```sh
-   cd ios && pod install && cd ..
-   ```
+Payments can be undone from the snackbar for a few seconds after you settle.
 
-4. **Set up environment variables**
-   Create a `.env` file in the root directory with the following variables:
-   ```env
-   # API Configuration
-   BASE_URL=your_api_base_url_here
-   
-   # Environment (development/production)
-   ENVIRONMENT=development
-   
-   # Add other environment variables as needed
-   ```
+## Run it locally
 
-## 🚦 Available Scripts
+You need Node 18+, Yarn, Android Studio with an emulator (or a phone), and JDK 17. Only Android is worked on right now; the iOS project is kept but not tested.
 
-### Development
+1. **Start the API** first. See the backend README: `yarn db:up`, `yarn db:migrate`, `yarn dev`, and optionally `yarn seed:demo` to fill your account with demo friends, groups and splits.
+2. **Install:** `yarn install` (this also applies the patches in `patches/`).
+3. **Point the app at the API.** Babel reads `.env.<ENVIRONMENT>` (`.env.development` for the dev scripts, `.env.production` for release). It needs:
 
-#### Start Metro Bundler
-```sh
-# Development mode (default)
-npm start
-# or
-yarn start
+   | Name | What it is |
+   | --- | --- |
+   | `BASE_URL` | The API's address. On the Android emulator, `http://10.0.2.2:8000` reaches the backend on your Mac; on a phone, use an ngrok (or similar) URL. |
 
-# Production mode
-npm run start:prod
-# or
-yarn start:prod
-```
+   Env files are git-ignored; never commit one.
+4. **Run:** `yarn start` in one terminal (Metro), then `yarn android-dev` in another.
 
-#### Run on Android
-```sh
-# Development mode
-npm run android-dev
-# or
-yarn android-dev
+| Script | What it does |
+| --- | --- |
+| `yarn start` | Metro bundler, development env, cache reset |
+| `yarn android-dev` | Build and install the debug app with `.env.development` |
+| `yarn android-prod` | The same against `.env.production` |
+| `yarn build:ar` | Release APK |
+| `yarn clean` | Clean the Gradle build and restart Metro with a fresh cache |
+| `yarn lint` | ESLint |
+| `yarn test` | Jest |
 
-# Production mode
-npm run android-prod
-# or
-yarn android-prod
-```
+Google sign-in and push need `android/app/google-services.json` from the Firebase project. It is git-ignored, so copy it in by hand.
 
-#### Run on iOS
-```sh
-# Development mode
-npm run ios-dev
-# or
-yarn ios-dev
+## How the app is built
 
-# Production mode
-npm run ios-prod
-# or
-yarn ios-prod
-```
-
-### Testing & Linting
-
-#### Run Tests
-```sh
-npm test
-# or
-yarn test
-```
-
-#### Run Linter
-```sh
-npm run lint
-# or
-yarn lint
-```
-
-### Maintenance
-
-#### Clean Build (Android)
-```sh
-npm run clean
-# or
-yarn clean
-```
-This will:
-1. Clean the Android build
-2. Remove the .gradle directory
-3. Reset the Metro cache
-4. Start Metro bundler on port 8081
-
-## 📱 Tech Stack
-
-- React Native 0.78.1
-- React Navigation
-- Axios for API calls
-- AsyncStorage for local storage
-- React Native Reanimated for animations
-- React Native Vector Icons
-- React Native Image Picker
-- React Native Permissions
-- React Native Dotenv for environment variables
-
-## 📂 Project Structure
+React Native 0.78 (Hermes), TypeScript, React Navigation 7 (stack plus a custom tab bar), Zustand for the chat cache, Axios, Socket.IO, Firebase messaging and Notifee for push, TweetNaCl for chat encryption, react-native-svg for the shapes.
 
 ```
 src/
-├── assets/           # Images, fonts, and other static files
-├── components/       # Reusable UI components
-├── navigation/       # Navigation configuration
-├── screens/          # App screens
-├── services/         # API services and other services
-├── store/            # State management (if using Redux/Context)
-├── theme/            # Styling and theming
-└── utils/            # Utility functions and helpers
+  ui/           The design system: tokens in use, T (text), Tap, buttons, fields, Sheet,
+                Snack (undo), SlideToConfirm, Icon, Cookie and Avatar, format helpers
+  theme/        Colour tokens for light and dark, and the type scale
+  providers/    Auth, theme (system/light/dark), the legacy theme bridge
+  navigators/   authorizeStack (every signed-in route) and MainTabs (the floating tab bar)
+  screens/
+    home/ groups/ friends/ activity/ money/ profile/    The tabs and their pages
+    split/        SplitFlow (entry, picker, how), splitMath, ExpenseDetail
+    shared/       PersonSheet, NewGroupSheet, AddFriendSheet, FirstRun, look (balance colours)
+    chat/         Friend chat (history + messages) and its crypto/key services
+    signin/ signup/ onboarding/ otpVerification/ forgotPassword/   Signed-out flow
+    action/ addExpense/       Export screen and quick add
+  services/     One client per API area: splitApi, groupApi, friendsApi, activityApi,
+                moneyApi, peopleApi, notificationService, api (axios with token refresh)
+  hooks/        useLoad: loads on focus, reloads when you come back, pull to refresh
+  store/        Zustand chat cache
+  utils/        Dates, sockets, files (PDF/CSV), styles for legacy screens
+  components/   Older atoms and molecules still used by the signed-out screens
 ```
 
-## 🔐 Environment Variables
+Things worth knowing before changing code:
 
-The following environment variables need to be set in your `.env` file:
+- **The server owns the money.** Balances are never stored or worked out on the phone; screens read them from the API. The split screen previews shares with `splitMath.ts`, which uses the same paise rounding as the server so the preview matches what gets saved.
+- **Amounts are rupees as numbers with two decimals.** Any sum is done in paise (×100, round) to avoid float errors.
+- **Dates come from Postgres.** Always read them with `toDate` / `timeOf` from `src/ui/format.ts`; `new Date(serverString)` gives NaN on Android for Postgres's own format. The API also sends ISO strings now, but keep using the helpers.
+- **Screens refresh themselves.** Load data with `useLoad` so a list is fresh when you come back from a split or a payment.
+- **Chat is end-to-end encrypted.** Keys are made on the phone at sign-in and the public key is uploaded. Someone who has never signed in has no key, so messages with them can't be sent (the history still shows splits and payments).
+- **Your own avatar** always uses the same eight-scallop shape (`ME_SHAPE`); everyone else gets a shape hashed from their id.
 
-- `BASE_URL`: The base URL for API requests
-- `ENVIRONMENT`: The current environment (development/production)
+## Design system
 
-## 🤝 Contributing
+The redesign was made on a design canvas first (Trakio redesign: prototype, every screen in light and dark, new-user states, chat history). The app follows it closely:
 
-1. Fork the repository
-2. Create your feature branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
+- **Colour by job, not decoration:** brand blue for actions, teal when money comes to you, orange when you owe, lilac for My money. Each has a container shade and an "on" shade for text. All tokens are in `src/theme/themes.ts`; a new theme is just new data there.
+- **Type:** Bricolage Grotesque for display numbers and titles, Figtree for everything else. They are static font files in `assets/fonts` and `android/app/src/main/assets/fonts` (Android picks a weight by file name).
+- **Shapes:** people and categories sit in "cookies", soft scalloped shapes from `cookiePath(lobes, depth)` in `src/ui/shapes.ts`.
+- **Motion:** buttons squish a little when pressed (`Tap`), sheets rise, and undo lives in a snackbar.
+- New screens use `src/ui` and `useTokens()`. The old `components/` and `utils/styles.ts` remain only for the signed-out screens.
 
-## 📄 License
+## Working on it
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+- **Branches:** every feature or fix starts from an up-to-date `main` on its own branch (`feat/...`, `fix/...`, `docs/...`) and goes back through a pull request.
+- **Commits:** `type(scope): summary` (feat, fix, refactor, docs, style, chore, build...), at most four files per commit, one change per commit.
+- **Before a PR:** `npx tsc --noEmit` should show no errors in `src/` (about 60 errors from third-party packages are known and ignored), and `yarn lint` should have no errors.
+- **Testing:** use the Android emulator against your local API and the demo seed. Seeded friends have never signed in, so chatting with them logs a "Key not found" 404 in debug builds; that's expected.
 
-## 🙏 Acknowledgments
+## What's next
 
-- [React Native](https://reactnative.dev)
-- [React Navigation](https://reactnavigation.org/)
-- All other open-source libraries used in this project
+Done so far: open splitting with anyone (people not on Trakio are invited and their balance waits for them), groups with simplify debts, payments with undo, reminders, the activity feed, My money with your share of splits, and the chat history with each friend.
 
----
+Still open, roughly in order:
 
-<div align="center">
-  Made with ❤️ by Rishabh Parsediya
-</div>
+1. **No surprise debts.** When someone adds an expense saying you owe them, it should wait for your OK before it counts, with block and report for abuse. The schema already has the status fields for it.
+2. **Settle with UPI.** Tapping Settle opens a UPI app with the payee and amount filled in, and comes back to mark it paid.
+3. **Better invites.** Pick people from contacts and invite by SMS or WhatsApp, not only email.
+4. **Chat for people without keys.** Show "messages start once they open Trakio" instead of failing to send.
+5. **Recurring expenses** for rent and subscriptions.
+6. **Insights:** trends over months, smarter categories, receipt scanning.
+7. **Premium:** decide what sits behind `isPremium` and build the paywall.
+8. **Housekeeping:** error reporting and request logs, dropping the unused database columns listed in the backend's `docs/api.md`, and testing on iOS again.
 
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
-
-```sh
-# Using npm
-npm run ios
-
-# OR using Yarn
-yarn ios
-```
-
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
-
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
-
-## Step 3: Modify your app
-
-Now that you have successfully run the app, let's make changes!
-
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
-
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
-
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
-
-## Congratulations! :tada:
-
-You've successfully run and modified your React Native App. :partying_face:
-
-### Now what?
-
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
-
-# Troubleshooting
-
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
-
-# Learn More
-
-To learn more about React Native, take a look at the following resources:
-
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+Open questions: is India (UPI) the only market for now, and what's the one number that says the app is working (the old proposal was "settled balances per week")?
