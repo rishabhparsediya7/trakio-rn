@@ -1,0 +1,88 @@
+import React from 'react';
+import Svg, {Path} from 'react-native-svg';
+
+/** Line icons on a 24 grid, drawn with the current colour. */
+export const icons = {
+  home: 'M12 4 4.5 10.5V20H10v-5.5h4V20h5.5v-9.5z',
+  groups: 'm12 3.5 8.5 4.7-8.5 4.7-8.5-4.7zM3.5 13l8.5 4.7 8.5-4.7',
+  friends:
+    'M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-3.5 2.9-5.5 6.5-5.5s6.5 2 6.5 5.5M16 4.9a3.3 3.3 0 0 1 0 6.2M18.5 15c1.8.8 3 2.5 3 5',
+  activity: 'M2.5 13h4l3-8 5 15 3-7h4',
+  plus: 'M12 5v14M5 12h14',
+  minus: 'M5 12h14',
+  back: 'M20 12H4M10 6l-6 6 6 6',
+  close: 'M6 6l12 12M18 6 6 18',
+  search: 'M11 17.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM16 16l4.5 4.5',
+  chevron: 'm9 5 7 7-7 7',
+  settings: 'M4 7h10M18 7h2M4 17h2M10 17h10M14 4.5v5M6 14.5v5',
+  open: 'M7 17 17 7M9 7h8v8',
+  check: 'm5 12.5 4.5 4.5L19 7.5',
+  arrow: 'M5 12h14M13 6l6 6-6 6',
+  pay: 'M4 12h15M13 6l6 6-6 6',
+  chat: 'M5 5h14v10H9l-4 4z',
+  camera:
+    'M4 8h4l2-2.5h4L16 8h4v11H4zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
+  sparkle: 'M12 3l2 5.5L19.5 10.5 14 12.5 12 18l-2-5.5L4.5 10.5 10 8.5z',
+  // Categories
+  food: 'M7 3v8M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 11v10M17 3c-2 1-3 4-3 7h3zM17 10v11',
+  travel: 'M5 16v-4l2-5h10l2 5v4zM5 12h14M7 16v2.5M17 16v2.5',
+  bills: 'M13 3 5 14h6l-1 7 8-11h-6z',
+  fun: 'M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4z',
+  shopping: 'M6 8h12l1 12H5zM9 8a3 3 0 0 1 6 0',
+  other: 'M6 12h.01M12 12h.01M18 12h.01',
+  // Group types
+  trip: 'M21 4 3 11l7 3 3 7z',
+  couple:
+    'M12 20s-7.5-4.6-7.5-10A4 4 0 0 1 12 7.5 4 4 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z',
+  work: 'M4 8h16v11H4zM9 8V5h6v3',
+  star: 'm12 4 2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.8-5 2.8 1.1-5.5L4 9.7 9.6 9z',
+} as const;
+
+export type IconName = keyof typeof icons;
+
+export const Icon = ({
+  name,
+  size = 22,
+  color,
+  weight = 2.1,
+}: {
+  name: IconName;
+  size?: number;
+  color: string;
+  weight?: number;
+}) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path
+      d={icons[name]}
+      stroke={color}
+      strokeWidth={weight}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
+
+/** Category ids are the server's; names can change, icons follow the id. */
+export const categoryIcon = (name?: string | null): IconName => {
+  const n = (name ?? '').toLowerCase();
+  if (n.includes('food')) {return 'food';}
+  if (n.includes('transport') || n.includes('travel')) {return 'travel';}
+  if (n.includes('bill')) {return 'bills';}
+  if (n.includes('entertain') || n.includes('fun')) {return 'fun';}
+  if (n.includes('shop')) {return 'shopping';}
+  return 'other';
+};
+
+export const GROUP_TYPES: {key: string; label: string; icon: IconName}[] = [
+  {key: 'trip', label: 'Trip', icon: 'trip'},
+  {key: 'home', label: 'Home', icon: 'home'},
+  {key: 'couple', label: 'Couple', icon: 'couple'},
+  {key: 'work', label: 'Work', icon: 'work'},
+  {key: 'other', label: 'Other', icon: 'star'},
+];
+
+export const groupIcon = (type?: string | null): IconName =>
+  GROUP_TYPES.find(g => g.key === (type ?? '').toLowerCase())?.icon ?? 'star';
+
+export const groupTypeLabel = (type?: string | null) =>
+  GROUP_TYPES.find(g => g.key === (type ?? '').toLowerCase())?.label ?? 'Group';
