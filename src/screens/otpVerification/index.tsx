@@ -1,13 +1,12 @@
-import {useNavigation, NavigationProp} from '@react-navigation/native';
-import {AuthorizeNavigationStackList} from '../../navigators/authorizeStack';
 import React, {useState, useEffect, useRef} from 'react';
 import {useAuth} from '../../providers/AuthProvider';
+import {useTokens} from '../../providers/ThemeContext';
+import {type} from '../../theme/type';
+import {Button as UiButton, T} from '../../ui';
 import {
   View,
-  Text,
   TextInput,
   TouchableOpacity,
-  StyleSheet,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -20,10 +19,9 @@ import api from '../../services/api';
 const OtpVerificationScreen = ({navigation, route}) => {
   const email = route?.params?.email;
   const signupToken = route?.params?.signupToken;
-  const {signIn, isAuthenticated} = useAuth();
+  const {signIn} = useAuth();
+  const t = useTokens();
   const [loading, setLoading] = useState(false);
-  const authNavigation =
-    useNavigation<NavigationProp<AuthorizeNavigationStackList>>();
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
   const [timer, setTimer] = useState(60);
   const inputs = useRef<TextInput[]>([]);
@@ -44,14 +42,8 @@ const OtpVerificationScreen = ({navigation, route}) => {
     }
   }, [timer]);
 
-  useEffect(() => {
-    if (isAuthenticated) {
-      authNavigation.navigate('DrawerNavigator');
-    }
-  }, [authNavigation, isAuthenticated]);
-
   const handleOtpChange = (value, index) => {
-    if (value && !/^\d*$/.test(value)) return; // only allow digits or empty string
+    if (value && !/^\d*$/.test(value)) {return;} // only allow digits or empty string
 
     const newOtp = [...otp];
     newOtp[index] = value;
@@ -82,7 +74,7 @@ const OtpVerificationScreen = ({navigation, route}) => {
   const handleVerify = async () => {
     setLoading(true);
     try {
-      const result = await api.post(`/api/auth/verify-otp`, {
+      const result = await api.post('/api/auth/verify-otp', {
         email,
         otp: otp.join(''),
         signupToken,
@@ -110,7 +102,7 @@ const OtpVerificationScreen = ({navigation, route}) => {
   const handleResend = async () => {
     setResendLoading(true);
     try {
-      const result = await api.post(`/api/auth/resend-otp`, {
+      const result = await api.post('/api/auth/resend-otp', {
         email,
         signupToken,
       });
@@ -132,16 +124,33 @@ const OtpVerificationScreen = ({navigation, route}) => {
 
   return (
     <KeyboardAvoidingView
-      style={{flex: 1, backgroundColor: '#fff'}}
+      style={{flex: 1, backgroundColor: t.bg}}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 60 : 0}>
       <ScrollView
-        contentContainerStyle={styles.container}
+        contentContainerStyle={{
+          flexGrow: 1,
+          justifyContent: 'center',
+          padding: 24,
+          gap: 8,
+        }}
         keyboardShouldPersistTaps="handled">
-        <Text style={styles.header}>Verification</Text>
-        <Text style={styles.subHeader}>We've sent a code to your email</Text>
+        <T v="h1" style={{textAlign: 'center'}}>
+          Check your email
+        </T>
+        <T
+          v="body"
+          color={t.muted}
+          style={{textAlign: 'center', marginBottom: 24}}>
+          We sent a 6-digit code to {email}
+        </T>
 
-        <View style={styles.otpRow}>
+        <View
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            marginBottom: 12,
+          }}>
           {otp.map((digit, index) => (
             <TextInput
               key={index}
@@ -150,7 +159,21 @@ const OtpVerificationScreen = ({navigation, route}) => {
                   inputs.current[index] = ref;
                 }
               }}
-              style={styles.otpBox}
+              accessibilityLabel={`Digit ${index + 1}`}
+              style={[
+                type.h2,
+                {
+                  width: 48,
+                  height: 60,
+                  borderRadius: 18,
+                  backgroundColor: t.surface,
+                  borderWidth: 2,
+                  borderColor: digit ? t.brand : 'transparent',
+                  textAlign: 'center',
+                  color: t.text,
+                  padding: 0,
+                },
+              ]}
               keyboardType="number-pad"
               maxLength={1}
               value={digit}
@@ -160,97 +183,42 @@ const OtpVerificationScreen = ({navigation, route}) => {
             />
           ))}
         </View>
-        <View style={styles.resendWrap}>
-          <TouchableOpacity>
-            <Text style={styles.resendText}>Didn't receive code?</Text>
-          </TouchableOpacity>
-          <TouchableOpacity disabled={!isResendEnabled} onPress={handleResend}>
-            <Text
-              style={[
-                styles.resendText,
-                !isResendEnabled && styles.disabledResendText,
-              ]}>
-              {resendLoading ? <ActivityIndicator /> : ' Resend'}
-            </Text>
+
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginTop: 12,
+          }}>
+          <T v="body" color={t.muted}>
+            Didn't get it?
+          </T>
+          <TouchableOpacity
+            disabled={!isResendEnabled}
+            onPress={handleResend}
+            style={{padding: 8}}>
+            {resendLoading ? (
+              <ActivityIndicator color={t.brand} />
+            ) : (
+              <T v="bodySemi" color={isResendEnabled ? t.brand : t.muted}>
+                {isResendEnabled ? 'Send again' : `Send again in ${timer}s`}
+              </T>
+            )}
           </TouchableOpacity>
         </View>
 
-        <Text style={styles.timer}>Resend code in {timer}s</Text>
-
-        <TouchableOpacity style={styles.verifyBtn} onPress={handleVerify}>
-          <Text style={styles.verifyText}>
-            {loading ? <ActivityIndicator /> : 'Verify'}
-          </Text>
-        </TouchableOpacity>
+        <View style={{marginTop: 24}}>
+          <UiButton
+            label="Verify"
+            onPress={handleVerify}
+            loading={loading}
+            disabled={otp.join('').length < 6}
+          />
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 };
 
 export default OtpVerificationScreen;
-
-const styles = StyleSheet.create({
-  container: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    padding: 24,
-    backgroundColor: '#fff',
-  },
-  header: {
-    fontSize: 28,
-    fontWeight: '600',
-    textAlign: 'center',
-    marginBottom: 8,
-  },
-  subHeader: {
-    fontSize: 16,
-    color: '#666',
-    textAlign: 'center',
-    marginBottom: 24,
-  },
-  otpRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 20,
-  },
-  otpBox: {
-    width: 48,
-    height: 56,
-    backgroundColor: '#F7F8F9',
-    borderRadius: 12,
-    textAlign: 'center',
-    fontSize: 20,
-    color: '#000',
-  },
-  resendWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 20,
-  },
-  resendText: {
-    color: '#3366FF',
-    fontWeight: '500',
-    textAlign: 'center',
-  },
-  disabledResendText: {
-    color: '#ccc',
-  },
-  timer: {
-    color: '#999',
-    fontSize: 13,
-    textAlign: 'center',
-    marginBottom: 30,
-  },
-  verifyBtn: {
-    backgroundColor: '#3366FF',
-    paddingVertical: 16,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  verifyText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-});

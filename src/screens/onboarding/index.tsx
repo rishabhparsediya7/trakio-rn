@@ -11,6 +11,7 @@ import Icons from '@atoms/icons';
 import {useTheme} from '../../providers/ThemeContext';
 import {darkTheme, lightTheme} from '../../providers/Theme';
 import Button from '@atoms/Button';
+import {font} from '../../theme/type';
 import {commonStyles} from '../../utils/styles';
 
 const slides = [
@@ -101,9 +102,9 @@ const OnboardingScreen = ({navigation}) => {
           elevation: 5,
         },
         title: {
-          ...commonStyles.textExtraBold,
+          ...font.display,
           fontSize: 28,
-          color: '#000000',
+          color: colors.text,
           textAlign: 'center',
           marginBottom: 16,
         },
@@ -143,7 +144,7 @@ const OnboardingScreen = ({navigation}) => {
         translucent
         barStyle={theme === 'dark' ? 'light-content' : 'dark-content'}
       />
-      <View style={{flex: 1, width: '100%', backgroundColor: 'white'}}>
+      <View style={{flex: 1, width: '100%', backgroundColor: colors.background}}>
         <FlatList
           data={slides}
           keyExtractor={item => item.id}
