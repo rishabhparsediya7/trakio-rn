@@ -286,8 +286,10 @@ export default function AuthProvider({children}: PropsWithChildren) {
         socket.connect();
       }
 
-      // Register for push notifications
-      registerForNotifications(user.userId);
+      // Register for push notifications, unless turned off in Profile
+      AsyncStorage.getItem('notificationsOff').then(off => {
+        if (off !== 'true') registerForNotifications(user.userId);
+      });
 
       // Set up foreground notification handler
       const unsubscribeForeground = setupForegroundHandler();

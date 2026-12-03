@@ -1,0 +1,273 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import React, {useEffect, useState} from 'react';
+import {TextInput, View} from 'react-native';
+import {launchImageLibrary} from 'react-native-image-picker';
+import {errorText, useLoad} from '../../hooks/useLoad';
+import {useAuthorizeNavigation} from '../../navigators/navigators';
+import {useAuth} from '../../providers/AuthProvider';
+import {ThemePreference, useTheme} from '../../providers/ThemeContext';
+import moneyApi from '../../services/moneyApi';
+import {
+  registerForNotifications,
+  unregisterNotifications,
+} from '../../services/notificationService';
+import peopleApi from '../../services/peopleApi';
+import {uploadProfilePicture} from '../../services/userService';
+import {type} from '../../theme/type';
+import {
+  Avatar,
+  Button,
+  ButtonRow,
+  Card,
+  Header,
+  Icon,
+  Screen,
+  Segmented,
+  SettingRow,
+  T,
+  Tap,
+  rupees,
+  useSnack,
+} from '../../ui';
+
+/** You: name, photo, look of the app, money shortcuts, and signing out. */
+const Profile = () => {
+  const {t, preference, setPreference} = useTheme();
+  const nav = useAuthorizeNavigation();
+  const say = useSnack();
+  const {user, setUser, signOut} = useAuth() as any;
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(user.name ?? '');
+  const [notify, setNotify] = useState(true);
+  const [askOut, setAskOut] = useState(false);
+
+  const me = useLoad(() => peopleApi.me());
+  const money = useLoad(() => moneyApi.summary());
+
+  useEffect(() => {
+    AsyncStorage.getItem('notificationsOff').then(off =>
+      setNotify(off !== 'true'),
+    );
+  }, []);
+
+  const shownName = me.data?.name || user.name || '';
+  const email = me.data?.email || user.email;
+  const photo = me.data?.profilePicture || user.photoUrl || null;
+  const usesPassword =
+    (me.data?.userLoginProvider ?? user.userLoginProvider) !== 'google';
+
+  const saveName = async () => {
+    setEditing(false);
+    const next = name.trim();
+    if (!next || next === shownName) {
+      return;
+    }
+    try {
+      await peopleApi.updateProfile({name: next});
+      setUser({...user, name: next});
+      me.reload();
+    } catch (e) {
+      say(errorText(e, 'Could not change your name'));
+    }
+  };
+
+  const changePhoto = async () => {
+    const res = await launchImageLibrary({
+      mediaType: 'photo',
+      quality: 0.8,
+      maxWidth: 800,
+      maxHeight: 800,
+    });
+    const asset = res.assets?.[0];
+    if (!asset) {
+      return;
+    }
+    try {
+      const {url} = await uploadProfilePicture(asset);
+      setUser({...user, photoUrl: url});
+      me.reload();
+    } catch {
+      say('Could not upload the photo');
+    }
+  };
+
+  const toggleNotify = async () => {
+    const next = !notify;
+    setNotify(next);
+    if (next) {
+      await AsyncStorage.removeItem('notificationsOff');
+      registerForNotifications(user.userId);
+    } else {
+      await AsyncStorage.setItem('notificationsOff', 'true');
+      unregisterNotifications(user.userId);
+    }
+  };
+
+  const m = money.data;
+  const moneyHint = m
+    ? m.left !== null
+      ? `${rupees(m.left)} left this month`
+      : `${rupees(m.spent)} spent this month`
+    : ' ';
+
+  return (
+    <Screen>
+      <Header
+        onBack={() => nav.goBack()}
+        right={
+          <Tap
+            onPress={
+              editing
+                ? saveName
+                : () => {
+                    setName(shownName);
+                    setEditing(true);
+                  }
+            }
+            style={{
+              height: 48,
+              paddingHorizontal: 20,
+              borderRadius: 24,
+              backgroundColor: t.brandC,
+              justifyContent: 'center',
+            }}>
+            <T v="bodySemi" color={t.onBrandC}>
+              {editing ? 'Done' : 'Edit'}
+            </T>
+          </Tap>
+        }
+      />
+
+      <View
+        style={{alignItems: 'center', gap: 4, paddingTop: 4, paddingBottom: 8}}>
+        <Avatar
+          id={user.userId || 'me'}
+          name={shownName || 'You'}
+          photo={photo}
+          size={112}
+          fill={t.brandC}
+          ink={t.onBrandC}
+          textSize={40}
+        />
+        {editing ? (
+          <TextInput
+            accessibilityLabel="Your name"
+            value={name}
+            onChangeText={setName}
+            autoFocus
+            onSubmitEditing={saveName}
+            returnKeyType="done"
+            style={[
+              type.title,
+              {
+                marginTop: 8,
+                width: 280,
+                height: 56,
+                paddingHorizontal: 20,
+                borderRadius: 24,
+                backgroundColor: t.surface,
+                color: t.text,
+                textAlign: 'center',
+              },
+            ]}
+          />
+        ) : (
+          <T v="h2" style={{paddingTop: 8}}>
+            {shownName}
+          </T>
+        )}
+        <T v="label" color={t.muted}>
+          {email}
+        </T>
+        {editing ? (
+          <Tap
+            onPress={changePhoto}
+            style={{
+              marginTop: 8,
+              height: 44,
+              paddingHorizontal: 18,
+              borderRadius: 20,
+              backgroundColor: t.surface2,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+            }}>
+            <Icon name="camera" size={18} color={t.text} />
+            <T v="labelSemi">Change photo</T>
+          </Tap>
+        ) : null}
+      </View>
+
+      <Card padded style={{paddingTop: 18, gap: 10}}>
+        <T v="bodySemi">Appearance</T>
+        <Segmented<ThemePreference>
+          value={preference}
+          onChange={setPreference}
+          height={52}
+          options={[
+            {key: 'system', label: 'System'},
+            {key: 'light', label: 'Light'},
+            {key: 'dark', label: 'Dark'},
+          ]}
+        />
+      </Card>
+
+      <Card>
+        <SettingRow
+          title="My money"
+          hint={moneyHint}
+          onPress={() => nav.navigate('Money')}
+        />
+        <SettingRow
+          first={false}
+          title="Reports"
+          hint="Export as PDF"
+          onPress={() => nav.navigate('Money', {tab: 'report'})}
+        />
+      </Card>
+
+      <Card>
+        <SettingRow
+          title="Notifications"
+          hint="Splits, payments, reminders"
+          toggle={notify}
+          onPress={toggleNotify}
+        />
+        {usesPassword ? (
+          <SettingRow
+            first={false}
+            title="Security"
+            hint="Change password"
+            onPress={() => nav.navigate('UpdatePassword')}
+          />
+        ) : null}
+      </Card>
+
+      {askOut ? (
+        <ButtonRow>
+          <Button
+            label="Stay"
+            tone="plain"
+            height={56}
+            onPress={() => setAskOut(false)}
+          />
+          <Button
+            label="Log out"
+            tone="money"
+            height={56}
+            onPress={() => signOut()}
+          />
+        </ButtonRow>
+      ) : (
+        <Button
+          label="Log out"
+          tone="plain"
+          height={56}
+          onPress={() => setAskOut(true)}
+        />
+      )}
+    </Screen>
+  );
+};
+
+export default Profile;
