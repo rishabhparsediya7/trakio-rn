@@ -1,136 +1,122 @@
-import {
-  useFocusEffect,
-  useNavigation,
-  useRoute,
-} from '@react-navigation/native';
-import React, {useCallback, useState} from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  StyleSheet,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
-import Button from '@atoms/Button';
-import Header from '@organisms/Header';
-import AppInput from '@molecules/AppInput';
-import AppText from '@atoms/AppText';
-import FriendSelector, {
-  FriendItem,
-} from '@organisms/friendSelector/FriendSelector';
+import {RouteProp, useRoute} from '@react-navigation/native';
+import React, {useState} from 'react';
+import {Alert, View} from 'react-native';
+import {errorText, useLoad} from '../../hooks/useLoad';
+import {AuthorizeNavigationStackList} from '../../navigators/authorizeStack';
+import {useAuthorizeNavigation} from '../../navigators/navigators';
 import {useAuth} from '../../providers/AuthProvider';
-import {darkTheme, lightTheme} from '../../providers/Theme';
-import {useTheme} from '../../providers/ThemeContext';
-import groupApi, {GroupMember} from '../../services/groupApi';
-import {createInitialsForImage} from '../../utils/users';
+import {useTokens} from '../../providers/ThemeContext';
+import groupApi from '../../services/groupApi';
+import {
+  Avatar,
+  Button,
+  Card,
+  Field,
+  Header,
+  Loading,
+  Screen,
+  SettingRow,
+  T,
+  rupees,
+  useSnack,
+} from '../../ui';
+import {exportGroupCsv} from '../../utils/fileUtil';
+import {look} from '../shared/look';
 
+/** Who's in the group, how debts are worked out, export, and leaving. */
 const GroupSettings = () => {
-  const {theme} = useTheme();
-  const colors = theme === 'dark' ? darkTheme : lightTheme;
-  const navigation = useNavigation<any>();
-  const route = useRoute<any>();
-  const {user: authUser} = useAuth();
-  const groupId = route.params?.groupId;
+  const t = useTokens();
+  const say = useSnack();
+  const nav = useAuthorizeNavigation();
+  const {user} = useAuth();
+  const {groupId} =
+    useRoute<RouteProp<AuthorizeNavigationStackList, 'GroupSettings'>>().params;
+  const details = useLoad(() => groupApi.details(groupId), [groupId]);
+  const [name, setName] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  const [members, setMembers] = useState<GroupMember[]>([]);
-  const [groupName, setGroupName] = useState('');
-  const [groupDesc, setGroupDesc] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [showAddMember, setShowAddMember] = useState(false);
-  const [createdBy, setCreatedBy] = useState('');
-
-  const fetchGroupData = async () => {
-    try {
-      const res = await groupApi.getGroupDetails(groupId);
-      if (res.data?.success) {
-        const group = res.data.data;
-        setGroupName(group.name);
-        setGroupDesc(group.description || '');
-        setMembers(group.members || []);
-        setCreatedBy(group.createdByUser);
-      }
-    } catch (err) {
-      console.error('Failed to load group settings:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useFocusEffect(
-    useCallback(() => {
-      fetchGroupData();
-    }, [groupId]),
-  );
-
-  const handleAddMember = async (friend: FriendItem) => {
-    try {
-      const res = await groupApi.addMembers(groupId, [friend.id]);
-      if (res.data?.success) {
-        fetchGroupData();
-      }
-    } catch (err) {
-      Alert.alert('Error', 'Failed to add member');
-    }
-  };
-
-  const handleRemoveMember = (memberId: string, memberName: string) => {
-    Alert.alert(
-      'Remove Member',
-      `Are you sure you want to remove ${memberName}?`,
-      [
-        {text: 'Cancel', style: 'cancel'},
-        {
-          text: 'Remove',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await groupApi.removeMembers(groupId, [memberId]);
-              fetchGroupData();
-            } catch {
-              Alert.alert('Error', 'Failed to remove member');
-            }
-          },
-        },
-      ],
+  const g = details.data;
+  if (!g) {
+    return (
+      <Screen>
+        <Header onBack={() => nav.goBack()} />
+        <Loading />
+      </Screen>
     );
-  };
+  }
 
-  const handleUpdateGroup = async () => {
+  const isCreator = g.createdByUser === user.userId;
+  const settled = g.debts.length === 0;
+
+  const rename = async () => {
+    const next = name?.trim();
+    setName(null);
+    if (!next || next === g.name) {return;}
     try {
-      await groupApi.updateGroup({
-        groupId,
-        name: groupName.trim(),
-        description: groupDesc.trim() || undefined,
-      });
-      Alert.alert('Success', 'Group updated');
-    } catch {
-      Alert.alert('Error', 'Failed to update group');
+      await groupApi.update({groupId, name: next});
+      details.reload();
+    } catch (e) {
+      say(errorText(e, 'Could not rename the group'));
     }
   };
 
-  const handleDeleteGroup = () => {
+  const toggleSimplify = async () => {
+    details.setData({...g, simplifyDebts: !g.simplifyDebts});
+    try {
+      await groupApi.update({groupId, simplifyDebts: !g.simplifyDebts});
+    } finally {
+      details.reload();
+    }
+  };
+
+  const exportCsv = async () => {
+    try {
+      await exportGroupCsv(groupId, g.name);
+    } catch {
+      say('Could not export. Try again.');
+    }
+  };
+
+  const leave = () => {
+    if (!g.canLeave) {return say('Settle all balances first');}
+    Alert.alert(`Leave ${g.name}?`, 'You won’t see this group anymore.', [
+      {text: 'Stay', style: 'cancel'},
+      {
+        text: 'Leave',
+        style: 'destructive',
+        onPress: async () => {
+          setBusy(true);
+          try {
+            await groupApi.removeMembers(groupId, [user.userId]);
+            nav.popToTop();
+            say(`You left ${g.name}`);
+          } catch (e) {
+            say(errorText(e, 'Could not leave the group'));
+          } finally {
+            setBusy(false);
+          }
+        },
+      },
+    ]);
+  };
+
+  const remove = () => {
+    if (!settled) {return say('Settle all balances before deleting');}
     Alert.alert(
-      'Delete Group',
-      'This will permanently delete the group and all its data.',
+      `Delete ${g.name}?`,
+      'Its expenses and payments are deleted for everyone. This can’t be undone.',
       [
-        {text: 'Cancel', style: 'cancel'},
+        {text: 'Keep', style: 'cancel'},
         {
           text: 'Delete',
           style: 'destructive',
           onPress: async () => {
             try {
-              await groupApi.deleteGroup(groupId);
-              navigation.reset({
-                index: 1,
-                routes: [{name: 'DrawerNavigator'}, {name: 'GroupList'}],
-              });
-            } catch (err: any) {
-              Alert.alert(
-                'Error',
-                err.response?.data?.message || 'Failed to delete group',
-              );
+              await groupApi.remove(groupId);
+              nav.popToTop();
+              say(`${g.name} deleted`);
+            } catch (e) {
+              say(errorText(e, 'Could not delete the group'));
             }
           },
         },
@@ -138,236 +124,126 @@ const GroupSettings = () => {
     );
   };
 
-  const isAdmin = authUser?.userId === createdBy;
-
-  if (loading) {
-    return (
-      <View style={[styles.screen, {backgroundColor: colors.background}]}>
-        <Header title="Group Settings" showBackButton />
-        <View style={styles.centered}>
-          <ActivityIndicator size="large" color={colors.primary} />
-        </View>
-      </View>
-    );
-  }
-
   return (
-    <View style={[styles.screen, {backgroundColor: colors.background}]}>
-      <Header title="Group Settings" showBackButton />
+    <Screen
+      refreshing={details.refreshing}
+      onRefresh={() => details.reload(true)}>
+      <Header onBack={() => nav.goBack()} title={`${g.name} settings`} />
 
-      <FlatList
-        data={[1]}
-        renderItem={() => null}
-        ListHeaderComponent={
-          <View style={styles.content}>
-            {/* Edit Group Info */}
-            <View style={styles.section}>
-              <AppText variant="h6" weight="semiBold">
-                Group Info
-              </AppText>
-              <AppInput
-                containerStyle={{marginBottom: 0}}
-                value={groupName}
-                onChangeText={setGroupName}
-                placeholder="Group name"
+      {name === null ? (
+        <Card>
+          <SettingRow
+            title={g.name}
+            hint="Group name"
+            onPress={() => setName(g.name)}
+          />
+        </Card>
+      ) : (
+        <Field
+          value={name}
+          onChangeText={setName}
+          autoFocus
+          onSubmitEditing={rename}
+          onBlur={rename}
+          returnKeyType="done"
+        />
+      )}
+
+      <Card style={{paddingHorizontal: 18, paddingTop: 6}}>
+        {g.members.map(m => {
+          const L = look(t, m.net);
+          return (
+            <View
+              key={m.id}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 14,
+                height: 68,
+              }}>
+              <Avatar
+                id={m.id}
+                name={m.name}
+                photo={m.profilePicture}
+                size={48}
+                fill={L.fill}
+                ink={L.ink}
               />
-              <AppInput
-                containerStyle={{marginBottom: 0}}
-                inputStyle={styles.multiline}
-                value={groupDesc}
-                onChangeText={setGroupDesc}
-                placeholder="Description (optional)"
-                multiline
-              />
-              <Button
-                style={[styles.saveBtn, {backgroundColor: colors.primary}]}
-                onPress={handleUpdateGroup}>
-                <AppText style={styles.saveBtnText}>Save Changes</AppText>
-              </Button>
-            </View>
-
-            {/* Members */}
-            <View style={styles.section}>
-              <View style={styles.sectionHeader}>
-                <AppText variant="h6" weight="semiBold">
-                  Members ({members.length})
-                </AppText>
-                <TouchableOpacity
-                  onPress={() => {
-                    setShowAddMember(!showAddMember);
-                  }}>
-                  <Icon
-                    name={showAddMember ? 'close' : 'account-plus'}
-                    size={22}
-                    color={colors.primary}
-                  />
-                </TouchableOpacity>
+              <View style={{flex: 1}}>
+                <T v="bodySemi" numberOfLines={1}>
+                  {m.name}
+                  {m.id === user.userId ? ' (you)' : ''}
+                </T>
+                <T v="label" color={t.muted}>
+                  {!m.isMember
+                    ? 'Left the group'
+                    : m.net > 0
+                    ? `gets back ${rupees(m.net)}`
+                    : m.net < 0
+                    ? `owes ${rupees(m.net)}`
+                    : m.isPlaceholder
+                    ? 'Invited, all settled'
+                    : 'All settled'}
+                </T>
               </View>
-
-              {showAddMember && (
-                <View style={styles.addMemberSection}>
-                  <FriendSelector
-                    selectedFriends={members.map(m => ({
-                      id: m.id,
-                      firstName: m.firstName,
-                      lastName: m.lastName,
-                    }))}
-                    onToggleFriend={handleAddMember}
-                    showGlobalSearch={false}
-                    placeholder="Search friends to add..."
-                    showSelectedChips={false}
-                  />
-                </View>
-              )}
-
-              {members.map(member => (
-                <View
-                  key={member.id}
-                  style={[
-                    styles.memberRow,
-                    {backgroundColor: colors.cardBackground},
-                  ]}>
-                  <View
-                    style={[
-                      styles.avatar,
-                      {backgroundColor: colors.primary + '20'},
-                    ]}>
-                    <AppText color={colors.primary} weight="semiBold">
-                      {createInitialsForImage(
-                        `${member.firstName} ${member.lastName}`,
-                      )}
-                    </AppText>
-                  </View>
-                  <View style={{flex: 1}}>
-                    <AppText style={styles.memberName}>
-                      {member.firstName} {member.lastName}
-                      {member.id === createdBy ? ' (Admin)' : ''}
-                    </AppText>
-                  </View>
-                  {isAdmin && member.id !== authUser?.userId && (
-                    <TouchableOpacity
-                      onPress={() =>
-                        handleRemoveMember(
-                          member.id,
-                          `${member.firstName} ${member.lastName}`,
-                        )
-                      }>
-                      <Icon
-                        name="account-remove"
-                        size={20}
-                        color={colors.error}
-                      />
-                    </TouchableOpacity>
-                  )}
-                </View>
-              ))}
             </View>
+          );
+        })}
+        <Button
+          label="Add or remove people"
+          tone="tonal"
+          height={56}
+          style={{marginTop: 6, marginBottom: 12}}
+          onPress={() => nav.navigate('AddMembers', {groupId})}
+        />
+      </Card>
 
-            {/* Danger Zone */}
-            {isAdmin && (
-              <View style={styles.section}>
-                <AppText variant="h6" weight="semiBold" color={colors.error}>
-                  Danger Zone
-                </AppText>
-                <Button
-                  variant="outline"
-                  style={[styles.dangerBtn, {borderColor: colors.error}]}
-                  onPress={handleDeleteGroup}>
-                  <Icon name="delete-outline" size={18} color={colors.error} />
-                  <AppText style={styles.dangerBtnText} color={colors.error}>
-                    Delete Group
-                  </AppText>
-                </Button>
-              </View>
-            )}
-          </View>
-        }
-        keyExtractor={() => 'settings'}
-        showsVerticalScrollIndicator={false}
-      />
-    </View>
+      <Card>
+        <SettingRow
+          title="Simplify debts"
+          hint={
+            g.paymentsNeeded.direct > g.paymentsNeeded.simplified
+              ? `${g.paymentsNeeded.direct} payments become ${g.paymentsNeeded.simplified}`
+              : 'Fewest payments to get even'
+          }
+          toggle={g.simplifyDebts}
+          onPress={toggleSimplify}
+        />
+      </Card>
+
+      <Card>
+        <SettingRow
+          title="Export expenses"
+          hint="A spreadsheet of every expense and payment"
+          onPress={exportCsv}
+        />
+        <SettingRow
+          first={false}
+          title="Leave group"
+          tone={t.owe}
+          hint={
+            g.canLeave
+              ? 'You won’t see this group anymore'
+              : 'Settle all balances first'
+          }
+          onPress={busy ? undefined : leave}
+        />
+        {isCreator ? (
+          <SettingRow
+            first={false}
+            title="Delete group"
+            tone={t.owe}
+            hint={
+              settled
+                ? 'For everyone, with all its expenses'
+                : 'Settle all balances first'
+            }
+            onPress={remove}
+          />
+        ) : null}
+      </Card>
+    </Screen>
   );
 };
-
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-  },
-  centered: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  content: {
-    padding: 16,
-    gap: 24,
-  },
-  section: {
-    gap: 10,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  multiline: {
-    minHeight: 60,
-    textAlignVertical: 'top',
-  },
-  saveBtn: {
-    alignItems: 'center',
-    paddingVertical: 12,
-    borderRadius: 10,
-  },
-  saveBtnText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  addMemberSection: {
-    gap: 6,
-  },
-  friendRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 8,
-    gap: 10,
-  },
-  friendName: {
-    flex: 1,
-    fontSize: 15,
-  },
-  memberRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 10,
-    borderRadius: 10,
-    gap: 10,
-  },
-  memberName: {
-    fontSize: 15,
-    fontWeight: '500',
-  },
-  avatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dangerBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 12,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
-  dangerBtnText: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-});
 
 export default GroupSettings;

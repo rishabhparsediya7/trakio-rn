@@ -16,6 +16,7 @@ import PremiumGate from '@organisms/premiumGate/PremiumGate';
 import {darkTheme, lightTheme} from '../../providers/Theme';
 import {useTheme} from '../../providers/ThemeContext';
 import {useAuth} from '../../providers/AuthProvider';
+import {toDate} from '../../ui/format';
 import groupApi, {GroupMessage} from '../../services/groupApi';
 import socket from '../../utils/socket';
 import {
@@ -100,9 +101,13 @@ const GroupChat = ({
   };
 
   const isSystemMessage = (type: string) =>
-    ['expense_deleted', 'settlement', 'member_joined', 'member_left'].includes(
-      type,
-    );
+    [
+      'expense_deleted',
+      'expense_updated',
+      'settlement',
+      'member_joined',
+      'member_left',
+    ].includes(type);
 
   const renderExpenseCard = (item: GroupMessage) => {
     const isMe = item.senderId === authUser?.userId;
@@ -198,7 +203,7 @@ const GroupChat = ({
               alignSelf: isMe ? 'flex-end' : 'flex-start',
             },
           ]}>
-          {new Date(item.sentAt).toLocaleTimeString([], {
+          {toDate(item.sentAt).toLocaleTimeString([], {
             hour: '2-digit',
             minute: '2-digit',
           })}
@@ -263,7 +268,7 @@ const GroupChat = ({
         <AppText
           variant="caption"
           style={[styles.timestamp, {color: colors.mutedText}]}>
-          {new Date(item.sentAt).toLocaleTimeString([], {
+          {toDate(item.sentAt).toLocaleTimeString([], {
             hour: '2-digit',
             minute: '2-digit',
           })}
