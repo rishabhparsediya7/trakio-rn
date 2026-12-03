@@ -3,6 +3,7 @@ import {StyleProp, StyleSheet, Text, TextProps, TextStyle} from 'react-native';
 import {useTheme} from '../../providers/ThemeContext';
 import {darkTheme, lightTheme} from '../../providers/Theme';
 import {fonts} from '../../utils/styles';
+import {font} from '../../theme/type';
 
 export type TextVariant =
   | 'h1'
@@ -45,10 +46,11 @@ const AppText: React.FC<AppTextProps> = ({
 }) => {
   const {theme} = useTheme();
   const colors = theme === 'dark' ? darkTheme : lightTheme;
-
   const variantStyle = styles[variant];
-  const finalFontFamily = fonts[weight];
-  const finalFontWeight = fontWeightMapping[weight];
+  // Headings use the display face; everything else Figtree.
+  const display = variant === 'h1' || variant === 'h2' || variant === 'h3' || variant === 'h4';
+  const finalFontFamily = display ? font.display.fontFamily : fonts[weight];
+  const finalFontWeight = display ? undefined : fontWeightMapping[weight];
   const finalColor = color || colors.text;
 
   return (
