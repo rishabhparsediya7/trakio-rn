@@ -17,6 +17,12 @@ const SnackContext = createContext<(text: string, undo?: () => void) => void>(
   () => {},
 );
 
+/** The snack on screen now, so a sheet can show it above its own window. */
+const ShownContext = createContext<{snack: Snack | null; onUndo: () => void}>({
+  snack: null,
+  onUndo: () => {},
+});
+
 /** Short messages at the bottom, with Undo when an action can be taken back. */
 export const SnackProvider = ({children}: {children: React.ReactNode}) => {
   const [snack, setSnack] = useState<Snack | null>(null);
@@ -27,25 +33,41 @@ export const SnackProvider = ({children}: {children: React.ReactNode}) => {
     timer.current = setTimeout(() => setSnack(null), 5000);
   }, []);
   useEffect(() => () => clearTimeout(timer.current), []);
+  const onUndo = () => {
+    clearTimeout(timer.current);
+    setSnack(null);
+    snack?.undo?.();
+  };
   return (
     <SnackContext.Provider value={say}>
-      {children}
-      {snack ? (
-        <SnackBar
-          key={snack.key}
-          snack={snack}
-          onUndo={() => {
-            clearTimeout(timer.current);
-            setSnack(null);
-            snack.undo?.();
-          }}
-        />
-      ) : null}
+      <ShownContext.Provider value={{snack, onUndo}}>
+        {children}
+        <SnackOutlet />
+      </ShownContext.Provider>
     </SnackContext.Provider>
   );
 };
 
-const SnackBar = ({snack, onUndo}: {snack: Snack; onUndo: () => void}) => {
+/**
+ * Where the snack is drawn. The provider has one at the root; a Sheet adds
+ * its own, because on Android a Modal is a window above the root view.
+ */
+export const SnackOutlet = ({bottom = 112}: {bottom?: number}) => {
+  const {snack, onUndo} = useContext(ShownContext);
+  return snack ? (
+    <SnackBar key={snack.key} snack={snack} onUndo={onUndo} bottom={bottom} />
+  ) : null;
+};
+
+const SnackBar = ({
+  snack,
+  onUndo,
+  bottom,
+}: {
+  snack: Snack;
+  onUndo: () => void;
+  bottom: number;
+}) => {
   const t = useTokens();
   const rise = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -59,7 +81,7 @@ const SnackBar = ({snack, onUndo}: {snack: Snack; onUndo: () => void}) => {
   return (
     <View
       pointerEvents="box-none"
-      style={{position: 'absolute', left: 14, right: 14, bottom: 112}}>
+      style={{position: 'absolute', left: 14, right: 14, bottom}}>
       <Animated.View
         accessibilityLiveRegion="polite"
         style={{
