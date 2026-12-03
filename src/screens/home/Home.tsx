@@ -54,6 +54,7 @@ const toSheet = (p: FriendBalance): SheetPerson => ({
   photo: p.image,
   isFriend: p.isFriend,
   isPlaceholder: p.isPlaceholder,
+  relation: p.relation,
   parts: p.parts,
 });
 

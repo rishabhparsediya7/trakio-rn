@@ -26,6 +26,7 @@ import {
   IconButton,
   IconName,
   Loading,
+  SmallButton,
   T,
   Tap,
   categoryIcon,
@@ -39,6 +40,7 @@ import {
 import {getChatDateLabel} from '../../../utils/dates';
 import socket from '../../../utils/socket';
 import {PersonSheet} from '../../shared/PersonSheet';
+import {useFriendActions} from '../../shared/friendActions';
 import {look} from '../../shared/look';
 import {
   decryptReceivedMessage,
@@ -89,6 +91,7 @@ const FriendChat = () => {
   const id = params.id;
 
   const people = useLoad(() => friendsApi.getPeople(), []);
+  const friendship = useFriendActions(() => people.reload());
   const person = people.data?.people.find(p => p.friendId === id);
   const name = person?.name ?? params.name ?? '';
   const first = firstName(name || 'them');
@@ -580,12 +583,57 @@ const FriendChat = () => {
               />
             </Tap>
           </View>
-        ) : person ? (
+        ) : person?.isPlaceholder ? (
           <T v="label" color={t.muted} style={{textAlign: 'center'}}>
-            {person.isPlaceholder
-              ? `${first} hasn't joined yet. You can still split with them.`
-              : `Add ${first} as a friend to send messages.`}
+            {first} hasn't joined yet. You can still split with them.
           </T>
+        ) : person ? (
+          <View
+            style={{
+              padding: 12,
+              paddingLeft: 16,
+              borderRadius: 24,
+              backgroundColor: t.surface,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 12,
+            }}>
+            <Icon
+              name={person.relation === 'sent' ? 'clock' : 'chat'}
+              color={t.muted}
+              size={22}
+              weight={2.2}
+            />
+            <T v="label" color={t.muted} style={{flex: 1}}>
+              {person.relation === 'sent'
+                ? `Request sent. Messages open once ${first} says yes.`
+                : person.relation === 'received'
+                ? `${first} wants to be friends. Say yes to message here.`
+                : `Add ${first} as a friend to send messages`}
+            </T>
+            {person.relation === 'sent' ? (
+              <SmallButton
+                label="Cancel"
+                tone="outline"
+                loading={friendship.busy === id}
+                onPress={() => friendship.cancel(id, first)}
+              />
+            ) : person.relation === 'received' ? (
+              <SmallButton
+                label="Accept"
+                tone="brand"
+                loading={friendship.busy === id}
+                onPress={() => friendship.accept(id, first)}
+              />
+            ) : (
+              <SmallButton
+                label="Add friend"
+                icon="plus"
+                loading={friendship.busy === id}
+                onPress={() => friendship.add(id, first)}
+              />
+            )}
+          </View>
         ) : null}
       </View>
 
@@ -598,6 +646,7 @@ const FriendChat = () => {
                 photo,
                 isFriend: person.isFriend,
                 isPlaceholder: person.isPlaceholder,
+                relation: person.relation,
                 parts: person.parts,
               }
             : null
