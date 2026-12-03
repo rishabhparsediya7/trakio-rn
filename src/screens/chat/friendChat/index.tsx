@@ -1,636 +1,840 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import React, {useEffect, useRef, useState} from 'react';
+import {RouteProp, useRoute} from '@react-navigation/native';
+import React, {useEffect, useMemo, useState} from 'react';
 import {
-  ActivityIndicator,
   FlatList,
-  Image,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
-  StyleSheet,
-  TouchableOpacity,
+  TextInput,
   View,
-  Keyboard,
 } from 'react-native';
-
-import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
-import EntypoIcon from 'react-native-vector-icons/Entypo';
-import Icon from 'react-native-vector-icons/FontAwesome';
-import Button from '@atoms/Button';
-import AppInput from '@molecules/AppInput';
-import AppText from '@atoms/AppText';
+import {errorText, useLoad} from '../../../hooks/useLoad';
+import {AuthorizeNavigationStackList} from '../../../navigators/authorizeStack';
 import {useAuthorizeNavigation} from '../../../navigators/navigators';
-import {darkTheme, lightTheme} from '../../../providers/Theme';
-import {useTheme} from '../../../providers/ThemeContext';
-import {useChatStore} from '../../../store';
-import socket from '../../../utils/socket';
-
+import {useAuth} from '../../../providers/AuthProvider';
+import {useTokens} from '../../../providers/ThemeContext';
+import friendsApi from '../../../services/friendsApi';
+import splitApi, {Entry} from '../../../services/splitApi';
+import {Message, useChatStore} from '../../../store';
+import {font, type} from '../../../theme/type';
 import {
+  Avatar,
+  Button,
+  ButtonRow,
+  Cookie,
+  Icon,
+  IconButton,
+  IconName,
+  Loading,
+  T,
+  Tap,
+  categoryIcon,
+  cookiePath,
+  firstName,
+  rupees,
+  timeOf,
+  toDate,
+  useSnack,
+} from '../../../ui';
+import {getChatDateLabel} from '../../../utils/dates';
+import socket from '../../../utils/socket';
+import {PersonSheet} from '../../shared/PersonSheet';
+import {look} from '../../shared/look';
+import {
+  decryptReceivedMessage,
   fetchAndDecryptChatHistory,
   sendEncryptedMessage,
-  decryptReceivedMessage,
 } from '../services/chatApiService';
-import {createInitialsForImage} from '../../../utils/users';
-import {getChatDateLabel} from '../../../utils/dates';
 
-interface Message {
-  id: number;
-  message: string;
-  nonce: string;
-  plaintext?: string;
-  receiver_id: string;
-  sender_id: string | null;
-  sent_at: string;
-}
+const PAGE = 30;
+const TILE = cookiePath(7, 4);
+const TICK = cookiePath(8, 4);
 
-interface DateHeaderItem {
-  id: string;
-  type: 'date';
-  dateLabel: string;
-}
+/** Splits that open the new-split screen half filled in. */
+const IDEAS: {label: string; kind: IconName}[] = [
+  {label: 'Dinner', kind: 'food'},
+  {label: 'Cab', kind: 'travel'},
+  {label: 'Movie', kind: 'fun'},
+  {label: 'Groceries', kind: 'shopping'},
+];
 
-type ChatItem = (Message & {type?: 'message'}) | DateHeaderItem;
+type Item = {at: number; entry?: Entry; message?: Message};
+type Row =
+  | {key: string; kind: 'day'; label: string}
+  | {key: string; kind: 'entry'; entry: Entry}
+  | {key: string; kind: 'message'; message: Message};
 
-const createStyles = (colors: any) =>
-  StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: colors.background,
-    },
-    loadingContainer: {
-      flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center',
-      backgroundColor: colors.background,
-    },
-    loadingText: {
-      marginTop: 8,
-      color: colors.inputText,
-    },
-    headerIconContainer: {
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: 10,
-      padding: 8,
-    },
-    headerInfoGroup: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      paddingVertical: 4,
-    },
-    header: {
-      width: '100%',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      backgroundColor: colors.background,
-      paddingHorizontal: 8,
-      paddingVertical: 4,
-      borderBottomWidth: 1,
-      borderBottomColor: colors.border,
-    },
-    contentContainerStyle: {
-      flexGrow: 1,
-      width: '100%',
-    },
-
-    headerImage: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
-    },
-    headerIcon: {
-      color: colors.text,
-    },
-    headerText: {
-      color: colors.text,
-      marginLeft: 4,
-    },
-    messageContainer: {
-      width: '100%',
-      alignItems: 'flex-start',
-      paddingVertical: 2,
-      paddingHorizontal: 12,
-    },
-    messageContainerSender: {
-      alignItems: 'flex-end',
-      width: '100%',
-    },
-    messageText: {
-      fontSize: 15,
-      lineHeight: 22,
-    },
-    messageTextSender: {
-      color: colors.senderText,
-    },
-    messageTime: {
-      fontSize: 10,
-      marginTop: 2,
-    },
-    messageTimeSender: {
-      color: 'rgba(255, 255, 255, 0.7)',
-    },
-    sender: {
-      backgroundColor: colors.senderBackground,
-      paddingHorizontal: 16,
-      paddingVertical: 10,
-      borderTopLeftRadius: 16,
-      borderTopRightRadius: 4,
-      borderBottomLeftRadius: 16,
-      borderBottomRightRadius: 16,
-      maxWidth: '78%',
-      alignSelf: 'flex-end',
-      shadowColor: '#000',
-      shadowOffset: {width: 0, height: 1},
-      shadowOpacity: 0.1,
-      shadowRadius: 1,
-      elevation: 1,
-    },
-    receiver: {
-      backgroundColor: colors.receiverBackground,
-      paddingHorizontal: 16,
-      paddingVertical: 10,
-      borderTopLeftRadius: 4,
-      borderTopRightRadius: 16,
-      borderBottomLeftRadius: 16,
-      borderBottomRightRadius: 16,
-      alignSelf: 'flex-start',
-      maxWidth: '78%',
-      shadowColor: '#000',
-      shadowOffset: {width: 0, height: 1},
-      shadowOpacity: 0.1,
-      shadowRadius: 1,
-      elevation: 1,
-    },
-
-    inputContainer: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 10,
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-    },
-    input: {
-      flex: 1,
-      minHeight: 40,
-      maxHeight: 120,
-    },
-    sendButton: {
-      padding: 4,
-    },
-    sendIcon: {
-      color: colors.text,
-    },
-    initialsContainer: {
-      width: 36,
-      height: 36,
-      borderRadius: 18,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: colors.buttonText,
-      padding: 8,
-    },
-    initials: {
-      color: 'white',
-    },
-    messageTextReceiver: {
-      color: colors.receiverText,
-    },
-    messageTimeReceiver: {
-      color: colors.receiverText,
-    },
-    keyboardAvoidingView: {
-      flex: 1,
-    },
-    dateHeaderContainer: {
-      alignItems: 'center',
-      paddingVertical: 16,
-      width: '100%',
-    },
-    dateHeaderPill: {
-      backgroundColor: colors.chatDateHeaderBackground,
-      paddingHorizontal: 12,
-      paddingVertical: 4,
-      borderRadius: 8,
-    },
-    dateHeaderText: {
-      fontSize: 11,
-      fontWeight: '600',
-      color: colors.chatDateHeaderText,
-      textTransform: 'uppercase',
-    },
-  });
-
-const ChatAvatar = ({image, profileImage, styles}: any) => {
-  if (image) {
-    return <Image source={{uri: image}} style={styles.headerImage} />;
-  }
-  return (
-    <View style={styles.initialsContainer}>
-      <AppText variant="lg" style={styles.initials}>
-        {profileImage}
-      </AppText>
-    </View>
-  );
+const clock = (iso: string) => {
+  const d = toDate(iso);
+  return Number.isNaN(d.getTime())
+    ? ''
+    : `${String(d.getHours()).padStart(2, '0')}:${String(
+        d.getMinutes(),
+      ).padStart(2, '0')}`;
 };
 
-const DateHeader = ({dateLabel, styles}: {dateLabel: string; styles: any}) => (
-  <View style={styles.dateHeaderContainer}>
-    <View style={styles.dateHeaderPill}>
-      <AppText style={styles.dateHeaderText}>{dateLabel}</AppText>
-    </View>
-  </View>
-);
+/**
+ * Everything between you and one person in one place, like a chat: their
+ * splits and payments as cards on the side of whoever paid, mixed in with
+ * your messages, newest at the bottom.
+ */
+const FriendChat = () => {
+  const t = useTokens();
+  const nav = useAuthorizeNavigation();
+  const say = useSnack();
+  const {user} = useAuth();
+  const me = user.userId;
+  const params =
+    useRoute<RouteProp<AuthorizeNavigationStackList, 'FriendChat'>>().params;
+  const id = params.id;
 
-const ListHeaderComponent = ({
-  navigation,
-  firstName,
-  lastName,
-  image,
-  profileImage,
-  styles,
-}: any) => {
-  return (
-    <View style={styles.header}>
-      <TouchableOpacity
-        style={styles.headerInfoGroup}
-        onPress={() => {
-          Keyboard.dismiss();
-          navigation.canGoBack() && navigation.goBack();
-        }}>
-        <EntypoIcon
-          name="chevron-thin-left"
-          size={20}
-          style={styles.headerIcon}
-        />
-        <ChatAvatar image={image} profileImage={profileImage} styles={styles} />
-      </TouchableOpacity>
-      <AppText variant="h6" weight="semiBold" style={styles.headerText}>
-        {firstName + ' ' + lastName}
-      </AppText>
-    </View>
-  );
-};
+  const people = useLoad(() => friendsApi.getPeople(), []);
+  const person = people.data?.people.find(p => p.friendId === id);
+  const name = person?.name ?? params.name ?? '';
+  const first = firstName(name || 'them');
+  const photo = person?.image ?? params.photo ?? null;
+  const balance = person?.balance ?? 0;
+  const L = look(t, balance);
+  // Messages are end-to-end encrypted, so they need someone who has joined.
+  const canMessage = !!person && person.isFriend && !person.isPlaceholder;
 
-const LoadingComponent = ({styles, colors}: {styles: any; colors: any}) => {
-  return (
-    <View style={styles.loadingContainer}>
-      <ActivityIndicator size="large" color={colors.primary} />
-      <AppText variant="lg" weight="medium" style={styles.loadingText}>
-        Loading messages...
-      </AppText>
-    </View>
-  );
-};
+  // Splits and payments with them, newest first, a page at a time.
+  const [olderEntries, setOlderEntries] = useState<Entry[]>([]);
+  const [entriesMore, setEntriesMore] = useState(false);
+  const [page, setPage] = useState(1);
+  const latest = useLoad(async () => {
+    const res = await splitApi.getEntries({friendId: id, limit: PAGE});
+    setOlderEntries([]);
+    setPage(1);
+    setEntriesMore(res.data.data.hasMore);
+    return res.data.data.entries;
+  }, [id]);
 
-const FriendChatScreen = ({route}) => {
-  const {id, firstName, lastName, image} = route?.params;
-  const [message, setMessage] = useState('');
-  const navigation = useAuthorizeNavigation();
-  const flatListRef = useRef<FlatList>(null);
-  const [initialScrollDone, setInitialScrollDone] = useState(false);
-  const [userId, setUserId] = useState<string | null>('');
-  const [loading, setLoading] = useState(false);
   const {chats, setMessages, addMessage, prependMessages} = useChatStore();
-  const {theme} = useTheme();
-  const colors = theme === 'dark' ? darkTheme : lightTheme;
-  const styles = React.useMemo(() => createStyles(colors), [colors]);
-  const insets = useSafeAreaInsets();
-
-  const messages = chats[id] || [];
-  const [hasMore, setHasMore] = useState(true);
+  const messages = useMemo(() => chats[id] ?? [], [chats, id]);
+  const [messagesMore, setMessagesMore] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
-  const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
 
-  let profileImage = image;
-  if (!image) {
-    profileImage = createInitialsForImage(firstName + ' ' + lastName);
-  }
+  const [draft, setDraft] = useState('');
+  const [sheet, setSheet] = useState(false);
+  const [reminded, setReminded] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [keyboard, setKeyboard] = useState(false);
 
   useEffect(() => {
-    if (!userId) return;
+    if (!canMessage) {
+      return;
+    }
+    let live = true;
+    fetchAndDecryptChatHistory(id).then(res => {
+      if (!live) {
+        return;
+      }
+      setMessages(id, res.messages);
+      setMessagesMore(res.hasMore);
+    });
+    return () => {
+      live = false;
+    };
+  }, [id, canMessage, setMessages]);
 
-    const handleReceiveMessage = async (payload: {
+  useEffect(() => {
+    if (!canMessage || !me) {
+      return;
+    }
+    const receive = async (payload: {
       senderId: string;
       message: string;
       nonce: string;
     }) => {
-      try {
-        // Only handle messages from the friend we're chatting with
-        if (payload.senderId !== id) {
-          return;
-        }
-
-        const plaintext = await decryptReceivedMessage(
-          payload.senderId,
-          payload.message,
-          payload.nonce,
-        );
-
-        if (plaintext) {
-          const newMessage: Message = {
-            id: Date.now(),
-            message: payload.message,
-            nonce: payload.nonce,
-            plaintext,
-            receiver_id: userId,
-            sender_id: payload.senderId,
-            sent_at: new Date().toISOString(),
-          };
-          addMessage(id, newMessage);
-        } else {
-          console.warn('❌ Could not decrypt message');
-        }
-      } catch (error) {
-        console.error('❌ Error handling received message:', error);
+      if (payload.senderId !== id) {
+        return;
       }
-    };
-
-    socket.on('receive-message', handleReceiveMessage);
-    return () => {
-      socket.off('receive-message', handleReceiveMessage);
-    };
-  }, [userId, id]);
-
-  const sendMessage = async () => {
-    if (message.trim() !== '' && userId) {
-      const messageText = message.trim();
+      const plaintext = await decryptReceivedMessage(
+        payload.senderId,
+        payload.message,
+        payload.nonce,
+      ).catch(() => null);
+      if (!plaintext) {
+        return;
+      }
       addMessage(id, {
         id: Date.now(),
-        message: messageText,
-        nonce: '',
-        receiver_id: id,
-        sender_id: userId,
+        message: payload.message,
+        nonce: payload.nonce,
+        plaintext,
+        receiver_id: me,
+        sender_id: payload.senderId,
         sent_at: new Date().toISOString(),
-        plaintext: messageText,
       });
-      setMessage('');
-
-      try {
-        await sendEncryptedMessage(userId, id, messageText);
-      } catch (error) {
-        console.error('❌ Failed to send message:', error);
-      }
-    }
-  };
-
-  useEffect(() => {
-    AsyncStorage.getItem('userId').then(uid => {
-      setUserId(uid);
-    });
-  }, []);
-
-  // Track keyboard visibility and scroll to newest message when keyboard opens
-  useEffect(() => {
-    const showEvent =
-      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const hideEvent =
-      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-
-    const showListener = Keyboard.addListener(showEvent, () => {
-      setIsKeyboardVisible(true);
-      setTimeout(
-        () => {
-          flatListRef.current?.scrollToOffset({offset: 0, animated: true});
-        },
-        Platform.OS === 'android' ? 150 : 50,
-      );
-    });
-
-    const hideListener = Keyboard.addListener(hideEvent, () => {
-      setIsKeyboardVisible(false);
-    });
-
+    };
+    socket.on('receive-message', receive);
     return () => {
-      showListener.remove();
-      hideListener.remove();
+      socket.off('receive-message', receive);
+    };
+  }, [id, me, canMessage, addMessage]);
+
+  useEffect(() => {
+    const show = Keyboard.addListener(
+      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
+      () => setKeyboard(true),
+    );
+    const hide = Keyboard.addListener(
+      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
+      () => setKeyboard(false),
+    );
+    return () => {
+      show.remove();
+      hide.remove();
     };
   }, []);
 
-  // Always fetch fresh chat history on screen mount to load offline/missed messages
+  const entries = useMemo(
+    () => [...(latest.data ?? []), ...olderEntries],
+    [latest.data, olderEntries],
+  );
+  const oldestEntry = entries.length
+    ? timeOf(entries[entries.length - 1].addedAt)
+    : Infinity;
+  const oldestMessage = messages.length
+    ? timeOf(messages[0].sent_at)
+    : Infinity;
 
-  useEffect(() => {
-    const fetchChat = async () => {
-      // Only show loading spinner if there are no cached messages
-      if (messages.length === 0) {
-        setLoading(true);
+  // Newest first for the upside-down list, with a day label above each day.
+  // Anything older than the edge of a list that still has pages is held back,
+  // so a message never shows before the splits around it have loaded.
+  const rows = useMemo(() => {
+    const edge = Math.max(
+      entriesMore ? oldestEntry : -Infinity,
+      messagesMore ? oldestMessage : -Infinity,
+    );
+    const items: Item[] = [
+      ...entries.map(entry => ({at: timeOf(entry.addedAt), entry})),
+      ...messages.map(message => ({at: timeOf(message.sent_at), message})),
+    ]
+      .filter(x => x.at >= edge)
+      .sort((a, b) => b.at - a.at);
+    const out: Row[] = [];
+    items.forEach((x, i) => {
+      if (x.entry) {
+        out.push({key: `e-${x.entry.id}`, kind: 'entry', entry: x.entry});
+      } else if (x.message) {
+        out.push({
+          key: `m-${x.message.id}-${i}`,
+          kind: 'message',
+          message: x.message,
+        });
       }
-      try {
-        const {messages: chat, hasMore: more} =
-          await fetchAndDecryptChatHistory(id);
-        setMessages(id, chat);
-        setHasMore(more);
-      } catch (error) {
-        console.error('Failed to fetch chat:', error);
-      } finally {
-        setLoading(false);
+      const label = getChatDateLabel(
+        x.entry?.addedAt ?? x.message?.sent_at ?? '',
+      );
+      const next = items[i + 1];
+      const nextLabel = next
+        ? getChatDateLabel(next.entry?.addedAt ?? next.message?.sent_at ?? '')
+        : null;
+      if (label && label !== nextLabel) {
+        out.push({key: `d-${label}-${i}`, kind: 'day', label});
       }
-    };
+    });
+    return out;
+  }, [
+    entries,
+    messages,
+    entriesMore,
+    messagesMore,
+    oldestEntry,
+    oldestMessage,
+  ]);
 
-    fetchChat();
-  }, [id]);
-
-  // Load older messages when user scrolls to top
-  const loadOlderMessages = async () => {
-    if (loadingOlder || !hasMore || messages.length === 0) return;
-
+  // Load from whichever list is holding the others back.
+  const loadOlder = async () => {
+    if (loadingOlder) {
+      return;
+    }
+    const fromEntries =
+      entriesMore && (!messagesMore || oldestEntry >= oldestMessage);
+    if (!fromEntries && !messagesMore) {
+      return;
+    }
     setLoadingOlder(true);
     try {
-      const oldestMessage = messages[0];
-      const {messages: olderMsgs, hasMore: more} =
-        await fetchAndDecryptChatHistory(id, oldestMessage.sent_at);
-      if (olderMsgs.length > 0) {
-        prependMessages(id, olderMsgs);
+      if (fromEntries) {
+        const next = page + 1;
+        const res = await splitApi.getEntries({
+          friendId: id,
+          limit: PAGE,
+          page: next,
+        });
+        setOlderEntries(list => [...list, ...res.data.data.entries]);
+        setEntriesMore(res.data.data.hasMore);
+        setPage(next);
+      } else {
+        const res = await fetchAndDecryptChatHistory(id, messages[0].sent_at);
+        if (res.messages.length) {
+          prependMessages(id, res.messages);
+        }
+        setMessagesMore(res.hasMore);
       }
-      setHasMore(more);
-    } catch (error) {
-      console.error('Failed to load older messages:', error);
+    } catch (e) {
+      say(errorText(e, 'Could not load more'));
     } finally {
       setLoadingOlder(false);
     }
   };
 
-  const getGroupedItems = (): ChatItem[] => {
-    const groupedItems: ChatItem[] = [];
-
-    // In an inverted list, index 0 is at the bottom (newest).
-    // So we iterate the chronologically sorted messages BACKWARDS
-    // to build the array from newest to oldest.
-    let lastDateLabel = '';
-
-    for (let i = messages.length - 1; i >= 0; i--) {
-      const msg = messages[i];
-      const dateLabel = getChatDateLabel(msg.sent_at);
-
-      groupedItems.push({...msg, type: 'message'});
-
-      // If the NEXT message (which is older, so i-1) has a DIFFERENT date,
-      // OR if this is the very first message ever (i === 0),
-      // we need to push a date header AFTER this message in the array
-      // (which renders ABOVE it in the inverted list).
-
-      const prevMsg = i > 0 ? messages[i - 1] : null;
-      const prevDateLabel = prevMsg ? getChatDateLabel(prevMsg.sent_at) : '';
-
-      if (dateLabel !== prevDateLabel) {
-        groupedItems.push({
-          id: `date-${msg.id}-${dateLabel}`,
-          type: 'date',
-          dateLabel,
-        });
-      }
-    }
-
-    return groupedItems;
+  const reload = () => {
+    people.reload();
+    latest.reload();
   };
 
-  const groupedItems = getGroupedItems();
+  const send = async () => {
+    const text = draft.trim();
+    if (!text || !me) {
+      return;
+    }
+    setDraft('');
+    addMessage(id, {
+      id: Date.now(),
+      message: text,
+      nonce: '',
+      receiver_id: id,
+      sender_id: me,
+      sent_at: new Date().toISOString(),
+      plaintext: text,
+    });
+    try {
+      await sendEncryptedMessage(me, id, text);
+    } catch {
+      say('Could not send the message');
+    }
+  };
+
+  const remind = async () => {
+    setBusy(true);
+    try {
+      await splitApi.remind(id);
+      setReminded(true);
+      say(`Reminder sent to ${first}`);
+    } catch (e: any) {
+      if (e?.response?.status === 429) {
+        setReminded(true);
+      }
+      say(errorText(e, 'Could not send the reminder'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const split = (note?: string, kind?: string) =>
+    nav.navigate('NewSplit', {friendIds: [id], note, kind});
+
+  const open = (e: Entry) =>
+    nav.navigate(
+      'ExpenseDetail',
+      e.kind === 'payment' ? {payment: e} : {splitId: e.id},
+    );
+
+  const status =
+    balance > 0
+      ? `Owes you ${rupees(balance)}`
+      : balance < 0
+      ? `You owe ${rupees(balance)}`
+      : person
+      ? 'You are even'
+      : ' ';
+
+  const loaded = latest.data !== null;
+  const empty = loaded && rows.length === 0;
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <KeyboardAvoidingView
-        style={styles.keyboardAvoidingView}
-        behavior="padding"
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
-        <ListHeaderComponent
-          navigation={navigation}
-          firstName={firstName}
-          lastName={lastName}
-          image={image}
-          profileImage={profileImage}
-          styles={styles}
+    <KeyboardAvoidingView
+      style={{flex: 1, backgroundColor: t.bg}}
+      behavior="padding">
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 10,
+          paddingHorizontal: 20,
+          paddingTop: 16,
+          paddingBottom: 10,
+        }}>
+        <IconButton
+          icon="back"
+          label="Back"
+          onPress={() => {
+            Keyboard.dismiss();
+            nav.goBack();
+          }}
         />
-        <View style={{flex: 1}}>
-          {loading ? (
-            <LoadingComponent styles={styles} colors={colors} />
-          ) : (
-            <FlatList
-              ref={flatListRef}
-              data={groupedItems}
-              inverted
-              contentContainerStyle={styles.contentContainerStyle}
-              showsVerticalScrollIndicator={false}
-              renderItem={({item}) => {
-                if ('type' in item && item.type === 'date') {
-                  return (
-                    <DateHeader dateLabel={item.dateLabel} styles={styles} />
-                  );
-                }
+        <Tap
+          scaleTo={0.98}
+          accessibilityLabel={`${name}, ${status}. Open the balance`}
+          disabled={!person}
+          onPress={() => setSheet(true)}
+          style={{
+            flex: 1,
+            minWidth: 0,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 12,
+          }}>
+          <Avatar
+            id={id}
+            name={name || '?'}
+            photo={photo}
+            size={48}
+            fill={L.fill}
+            ink={L.ink}
+            textSize={15}
+          />
+          <View style={{flex: 1, minWidth: 0}}>
+            <T v="title" numberOfLines={1}>
+              {name}
+            </T>
+            <T v="labelSemi" color={L.tone} numberOfLines={1}>
+              {status}
+            </T>
+          </View>
+        </Tap>
+      </View>
 
-                const msg = item as Message;
-                return (
-                  <View
-                    style={[
-                      styles.messageContainer,
-                      msg.sender_id === userId && styles.messageContainerSender,
-                    ]}>
-                    <View
-                      style={
-                        msg.sender_id === userId
-                          ? styles.sender
-                          : styles.receiver
-                      }>
-                      <AppText
-                        style={[
-                          styles.messageText,
-                          msg.sender_id === userId
-                            ? styles.messageTextSender
-                            : styles.messageTextReceiver,
-                        ]}>
-                        {msg.plaintext}
-                      </AppText>
-                      <AppText
-                        variant="caption"
-                        style={[
-                          styles.messageTime,
-                          {
-                            alignSelf:
-                              msg.sender_id === userId
-                                ? 'flex-end'
-                                : 'flex-start',
-                          },
-                          msg.sender_id === userId
-                            ? styles.messageTimeSender
-                            : styles.messageTimeReceiver,
-                        ]}>
-                        {(() => {
-                          const date = new Date(msg.sent_at);
-                          if (isNaN(date.getTime())) return '';
-                          return date.toLocaleTimeString([], {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                            hour12: false,
-                          });
-                        })()}
-                      </AppText>
-                    </View>
-                  </View>
-                );
-              }}
-              keyExtractor={(item, index) =>
-                'id' in item ? `${item.id}-${index}` : `message-${index}`
-              }
-              keyboardShouldPersistTaps="handled"
-              ListFooterComponent={
-                loadingOlder ? (
-                  <View
-                    style={{
-                      padding: 12,
-                      alignItems: 'center',
-                    }}>
-                    <ActivityIndicator size="small" color={colors.primary} />
-                  </View>
-                ) : (
-                  <View style={{height: 16}} />
-                )
-              }
-              onEndReachedThreshold={0.5}
-              onEndReached={() => {
-                if (hasMore && !loadingOlder) {
-                  loadOlderMessages();
-                }
-              }}
+      <View style={{flex: 1}}>
+        {!loaded && !latest.error ? (
+          <Loading />
+        ) : latest.error && !loaded ? (
+          <View style={{flex: 1, justifyContent: 'center', padding: 32}}>
+            <T v="body" color={t.muted} style={{textAlign: 'center'}}>
+              {latest.error}
+            </T>
+          </View>
+        ) : empty ? (
+          <View
+            style={{
+              flex: 1,
+              justifyContent: 'flex-end',
+              alignItems: 'center',
+              gap: 8,
+              paddingHorizontal: 32,
+              paddingBottom: 24,
+            }}>
+            <Avatar
+              id={id}
+              name={name || '?'}
+              photo={photo}
+              size={104}
+              fill={t.brandC}
+              ink={t.onBrandC}
+              textSize={32}
             />
-          )}
-        </View>
+            <T v="h2" style={{textAlign: 'center', paddingTop: 8}}>
+              Nothing with {first} yet
+            </T>
+            <T v="body" color={t.muted} style={{textAlign: 'center'}}>
+              Splits, payments and messages between you two show up here, newest
+              at the bottom.
+            </T>
+            <View
+              style={{
+                flexDirection: 'row',
+                flexWrap: 'wrap',
+                justifyContent: 'center',
+                gap: 6,
+                paddingTop: 10,
+              }}>
+              {IDEAS.map(idea => (
+                <Tap
+                  key={idea.label}
+                  accessibilityLabel={`Split ${idea.label} with ${first}`}
+                  onPress={() => split(idea.label, idea.kind)}
+                  style={{
+                    height: 48,
+                    paddingLeft: 12,
+                    paddingRight: 16,
+                    borderRadius: 20,
+                    backgroundColor: t.surface,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 8,
+                  }}>
+                  <Icon name={idea.kind} size={20} color={t.text} />
+                  <T v="bodySemi">{idea.label}</T>
+                </Tap>
+              ))}
+            </View>
+          </View>
+        ) : (
+          <FlatList
+            inverted
+            data={rows}
+            keyExtractor={r => r.key}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{paddingHorizontal: 16, paddingVertical: 8}}
+            onEndReachedThreshold={0.4}
+            onEndReached={loadOlder}
+            ListFooterComponent={
+              loadingOlder ? (
+                <View style={{paddingVertical: 12}}>
+                  <Loading />
+                </View>
+              ) : null
+            }
+            renderItem={({item}) =>
+              item.kind === 'day' ? (
+                <DayLabel label={item.label} />
+              ) : item.kind === 'message' ? (
+                <Bubble
+                  message={item.message}
+                  mine={item.message.sender_id === me}
+                />
+              ) : (
+                <EntryCard
+                  entry={item.entry}
+                  me={me}
+                  friendId={id}
+                  first={first}
+                  onPress={() => open(item.entry)}
+                />
+              )
+            }
+          />
+        )}
+      </View>
 
-        <View
-          style={[
-            styles.inputContainer,
-            {
-              paddingBottom:
-                Platform.OS === 'ios'
-                  ? styles.inputContainer.paddingVertical
-                  : Math.max(
-                      insets.bottom,
-                      Number(styles.inputContainer.paddingVertical),
-                    ),
-            },
-            // Extra padding when keyboard is open to clear suggestion toolbar
-            Platform.OS === 'android' &&
-              isKeyboardVisible && {
-                paddingBottom: 30,
-              },
-          ]}>
-          <AppInput
-            style={styles.input}
-            placeholder="Type your message..."
-            value={message}
-            multiline
-            onChangeText={setMessage}
-            placeholderTextColor={colors.inputText}
-            containerStyle={{flex: 1, marginBottom: 0}}
-          />
+      <View
+        style={{
+          paddingHorizontal: 16,
+          paddingTop: 10,
+          // Keeps the box clear of the keyboard's suggestion bar on Android.
+          paddingBottom: Platform.OS === 'android' && keyboard ? 30 : 12,
+          gap: 8,
+          backgroundColor: t.bg,
+        }}>
+        <ButtonRow>
           <Button
-            variant="ghost"
-            onPress={sendMessage}
-            style={{padding: 4}}
-            icon={<Icon name="send" size={24} color={colors.primary} />}
+            label="Split"
+            icon="plus"
+            height={52}
+            onPress={() => split()}
           />
-        </View>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+          {balance < 0 ? (
+            <Button
+              label={`Settle ${rupees(balance)}`}
+              tone="owe"
+              height={52}
+              onPress={() => setSheet(true)}
+            />
+          ) : balance > 0 ? (
+            <Button
+              label={reminded ? 'Reminded' : 'Remind'}
+              tone={reminded ? 'plain' : 'owed'}
+              height={52}
+              disabled={reminded}
+              loading={busy}
+              onPress={remind}
+            />
+          ) : null}
+        </ButtonRow>
+        {canMessage ? (
+          <View style={{flexDirection: 'row', alignItems: 'flex-end', gap: 8}}>
+            <TextInput
+              value={draft}
+              onChangeText={setDraft}
+              placeholder={`Message ${first}`}
+              placeholderTextColor={t.muted}
+              multiline
+              accessibilityLabel={`Message ${first}`}
+              style={[
+                type.body,
+                {
+                  flex: 1,
+                  minHeight: 52,
+                  maxHeight: 120,
+                  paddingHorizontal: 20,
+                  paddingTop: 15,
+                  paddingBottom: 15,
+                  borderRadius: 26,
+                  backgroundColor: t.surface,
+                  color: t.text,
+                },
+              ]}
+            />
+            <Tap
+              accessibilityLabel="Send"
+              disabled={!draft.trim()}
+              onPress={send}
+              style={{
+                width: 52,
+                height: 52,
+                borderRadius: 20,
+                backgroundColor: draft.trim() ? t.brand : t.surface2,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <Icon
+                name="arrow"
+                size={22}
+                weight={2.3}
+                color={draft.trim() ? t.onBrand : t.muted}
+              />
+            </Tap>
+          </View>
+        ) : person ? (
+          <T v="label" color={t.muted} style={{textAlign: 'center'}}>
+            {person.isPlaceholder
+              ? `${first} hasn't joined yet. You can still split with them.`
+              : `Add ${first} as a friend to send messages.`}
+          </T>
+        ) : null}
+      </View>
+
+      <PersonSheet
+        person={
+          sheet && person
+            ? {
+                id,
+                name,
+                photo,
+                isFriend: person.isFriend,
+                isPlaceholder: person.isPlaceholder,
+                parts: person.parts,
+              }
+            : null
+        }
+        inChat
+        onClose={() => setSheet(false)}
+        onChanged={reload}
+      />
+    </KeyboardAvoidingView>
   );
 };
 
-export default FriendChatScreen;
+const DayLabel = ({label}: {label: string}) => {
+  const t = useTokens();
+  return (
+    <View style={{alignItems: 'center', paddingTop: 14, paddingBottom: 6}}>
+      <View
+        style={{
+          paddingHorizontal: 14,
+          paddingVertical: 5,
+          borderRadius: 14,
+          backgroundColor: t.surface2,
+        }}>
+        <T v="labelSemi" color={t.muted} style={{fontSize: 13}}>
+          {label}
+        </T>
+      </View>
+    </View>
+  );
+};
+
+const Bubble = ({message, mine}: {message: Message; mine: boolean}) => {
+  const t = useTokens();
+  const [bg, fg] = mine ? [t.brand, t.onBrand] : [t.surface, t.text];
+  return (
+    <View
+      style={{
+        alignSelf: mine ? 'flex-end' : 'flex-start',
+        maxWidth: '78%',
+        marginVertical: 3,
+        paddingHorizontal: 15,
+        paddingTop: 9,
+        paddingBottom: 7,
+        borderRadius: 22,
+        borderBottomRightRadius: mine ? 6 : 22,
+        borderBottomLeftRadius: mine ? 22 : 6,
+        backgroundColor: bg,
+      }}>
+      <T v="body" color={fg}>
+        {message.plaintext ?? ''}
+      </T>
+      <T
+        v="label"
+        color={fg}
+        style={{
+          fontSize: 11,
+          lineHeight: 14,
+          opacity: 0.7,
+          alignSelf: 'flex-end',
+        }}>
+        {clock(message.sent_at)}
+      </T>
+    </View>
+  );
+};
+
+/**
+ * A split or a payment, on the side of whoever paid. A bill someone else paid
+ * that you both shared sits in the middle.
+ */
+const EntryCard = ({
+  entry: e,
+  me,
+  friendId,
+  first,
+  onPress,
+}: {
+  entry: Entry;
+  me: string;
+  friendId: string;
+  first: string;
+  onPress: () => void;
+}) => {
+  const t = useTokens();
+  const mine = e.paidBy === me;
+  const side = {
+    alignSelf: mine ? ('flex-end' as const) : ('flex-start' as const),
+    marginVertical: 4,
+  };
+  const corner = mine
+    ? {borderBottomRightRadius: 8}
+    : {borderBottomLeftRadius: 8};
+  const where = e.groupName ?? 'Just you two';
+
+  if (e.kind === 'payment') {
+    const [bg, fg] = mine ? [t.brandC, t.onBrandC] : [t.owedC, t.onOwedC];
+    return (
+      <Tap
+        scaleTo={0.97}
+        onPress={onPress}
+        accessibilityLabel={`${
+          mine ? `You paid ${first}` : `${first} paid you`
+        } ${rupees(e.amount)}, ${where}`}
+        style={[
+          side,
+          {
+            width: 224,
+            paddingHorizontal: 16,
+            paddingVertical: 14,
+            borderRadius: 24,
+            ...corner,
+            backgroundColor: bg,
+            gap: 6,
+          },
+        ]}>
+        <View style={{flexDirection: 'row', alignItems: 'center', gap: 8}}>
+          <Cookie path={TICK} size={28} fill={fg}>
+            <Icon name="check" size={15} weight={3} color={bg} />
+          </Cookie>
+          <T v="labelSemi" color={fg}>
+            {mine ? 'You paid' : 'Paid to you'}
+          </T>
+        </View>
+        <T style={[font.display, {fontSize: 34, lineHeight: 38, color: fg}]}>
+          {rupees(e.amount)}
+        </T>
+        <T v="label" color={fg}>
+          {where}
+        </T>
+      </Tap>
+    );
+  }
+
+  const title = e.description || 'Expense';
+  if (!mine && e.paidBy !== friendId) {
+    return (
+      // A fixed width: shrink-to-fit text here measured near zero on Android
+      // and wrapped a letter per line.
+      <View style={{marginVertical: 4, marginHorizontal: 28}}>
+        <Tap
+          scaleTo={0.97}
+          onPress={onPress}
+          accessibilityLabel={`${firstName(e.paidByName)} paid for ${title}`}
+          style={{
+            alignSelf: 'stretch',
+            paddingHorizontal: 16,
+            paddingVertical: 10,
+            borderRadius: 20,
+            borderWidth: 1,
+            borderStyle: 'dashed',
+            borderColor: t.line,
+            alignItems: 'center',
+            gap: 2,
+          }}>
+          <T v="labelSemi" style={{textAlign: 'center'}}>
+            {firstName(e.paidByName)} paid for {title}, {rupees(e.amount)}
+          </T>
+          <T
+            v="label"
+            color={t.muted}
+            style={{fontSize: 13, textAlign: 'center'}}>
+            {where}, you each had a share
+          </T>
+        </Tap>
+      </View>
+    );
+  }
+
+  const share = mine ? e.theirShare ?? 0 : e.yourShare;
+  return (
+    <Tap
+      scaleTo={0.97}
+      onPress={onPress}
+      accessibilityLabel={`${title}, ${rupees(e.amount)}, ${
+        mine ? 'you paid' : `${first} paid`
+      }`}
+      style={[
+        side,
+        {
+          width: 264,
+          paddingTop: 14,
+          paddingBottom: 12,
+          paddingLeft: 16,
+          paddingRight: 14,
+          borderRadius: 24,
+          ...corner,
+          backgroundColor: t.surface,
+          gap: 10,
+        },
+      ]}>
+      <View style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
+        <Cookie path={TILE} size={40} fill={mine ? t.brandC : t.surface2}>
+          <Icon
+            name={categoryIcon(e.category)}
+            size={19}
+            color={mine ? t.onBrandC : t.text}
+          />
+        </Cookie>
+        <View style={{flex: 1, minWidth: 0}}>
+          <T v="bodySemi" numberOfLines={1}>
+            {title}
+          </T>
+          <T v="label" color={t.muted} numberOfLines={1} style={{fontSize: 13}}>
+            {where}
+          </T>
+        </View>
+      </View>
+      <View>
+        <T v="label" color={t.muted} style={{fontSize: 13}}>
+          {mine ? 'You paid' : `${first} paid`}
+        </T>
+        <T
+          style={[font.display, {fontSize: 30, lineHeight: 34, color: t.text}]}>
+          {rupees(e.amount)}
+        </T>
+      </View>
+      {share > 0 ? (
+        <View
+          style={{
+            height: 40,
+            paddingHorizontal: 12,
+            borderRadius: 14,
+            backgroundColor: mine ? t.owedC : t.oweC,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}>
+          <T v="labelSemi" color={mine ? t.onOwedC : t.onOweC}>
+            {mine ? `${first}'s share` : 'Your share'}
+          </T>
+          <T v="bodyBold" color={mine ? t.onOwedC : t.onOweC}>
+            {rupees(share)}
+          </T>
+        </View>
+      ) : null}
+    </Tap>
+  );
+};
+
+export default FriendChat;

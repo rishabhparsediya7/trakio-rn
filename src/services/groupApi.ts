@@ -1,43 +1,73 @@
 import api from './api';
 
-export interface Group {
+export interface Person {
   id: string;
   name: string;
-  description?: string;
-  image?: string;
+  profilePicture: string | null;
+}
+
+export interface GroupListItem {
+  id: string;
+  name: string;
+  description: string | null;
+  image: string | null;
   type: string;
   createdByUser: string;
+  simplifyDebts: boolean;
   createdAt: string;
-  updatedAt: string;
-  memberCount?: number;
-  balanceSummary?: {
-    youAreOwed: number;
-    youOwe: number;
-    net: number;
-  };
+  memberCount: number;
+  members: Person[];
+  balanceSummary: {youAreOwed: number; youOwe: number; net: number};
+  /** Your side of each debt: above zero they owe you. */
+  yourDebts: {userId: string; name: string; amount: number}[];
+  isSettled: boolean;
+  lastEntry: {
+    kind: 'expense' | 'payment';
+    description: string | null;
+    amount: number;
+    date: string;
+    paidBy: string;
+    paidByName?: string;
+  } | null;
 }
 
 export interface GroupMember {
   id: string;
   firstName: string;
   lastName: string;
-  email?: string;
-  profilePicture?: string;
+  name: string;
+  email: string;
+  profilePicture: string | null;
+  isPlaceholder: boolean;
+  isMember: boolean;
+  /** Above zero: the group owes them. */
+  net: number;
 }
 
-export interface GroupDetail extends Group {
-  members: GroupMember[];
-  recentExpenses: GroupExpense[];
-}
-
-export interface GroupExpense {
+export interface GroupDetail {
   id: string;
-  description: string;
-  totalAmount: string;
-  splitType: string;
-  expenseDate: string;
-  createdBy: string;
-  creatorName?: string;
+  name: string;
+  description: string | null;
+  type: string;
+  createdByUser: string;
+  simplifyDebts: boolean;
+  members: GroupMember[];
+  debts: {
+    from: string;
+    fromName: string;
+    to: string;
+    toName: string;
+    amount: number;
+  }[];
+  paymentsNeeded: {simplified: number; direct: number};
+  canLeave: boolean;
+  totals: {
+    spent: number;
+    youPaid: number;
+    yourShare: number;
+    byCategory: {categoryId: number | null; name: string; amount: number}[];
+    perMember: {userId: string; name: string; paid: number; share: number}[];
+  };
 }
 
 export interface GroupMessage {
@@ -52,52 +82,32 @@ export interface GroupMessage {
   senderProfilePicture?: string;
 }
 
-export interface ActivityLogItem {
-  id: string;
-  userId: string;
-  targetUserId?: string;
-  groupId?: string;
-  splitExpenseId?: string;
-  action: string;
-  description: string;
-  metadata?: string;
-  isRead: boolean;
-  createdAt: string;
-  actorName?: string;
-}
-
 export interface CreateGroupParams {
   name: string;
-  members: string[];
+  members?: string[];
   description?: string;
-  image?: string;
   type?: string;
 }
 
 const groupApi = {
-  // Group CRUD
-  getGroupList: () => api.get('/api/group/list'),
+  list: async () =>
+    (await api.get('/api/group/list')).data.data as GroupListItem[],
 
-  getGroupDetails: (groupId: string) =>
-    api.get(`/api/group/details/${groupId}`),
+  details: async (groupId: string) =>
+    (await api.get(`/api/group/details/${groupId}`)).data.data as GroupDetail,
 
-  createGroup: (params: CreateGroupParams) =>
-    api.post('/api/group/create', params),
+  create: async (params: CreateGroupParams) =>
+    (await api.post('/api/group/create', params)).data.data as {
+      id: string;
+      name: string;
+    },
 
-  updateGroup: (params: {
+  update: (params: {
     groupId: string;
     name?: string;
-    description?: string;
-    image?: string;
     type?: string;
+    simplifyDebts?: boolean;
   }) => api.post('/api/group/update', params),
-
-  deleteGroup: (groupId: string) =>
-    api.post('/api/group/deleteGroup', {groupId}),
-
-  // Members
-  getGroupMembers: (groupId: string) =>
-    api.get(`/api/group/${groupId}/members`),
 
   addMembers: (groupId: string, members: string[]) =>
     api.post('/api/group/addMembers', {groupId, members}),
@@ -105,29 +115,10 @@ const groupApi = {
   removeMembers: (groupId: string, members: string[]) =>
     api.post('/api/group/removeMembers', {groupId, members}),
 
-  // Group activity
-  getGroupActivity: (groupId: string, page: number = 1) =>
-    api.get(`/api/group/${groupId}/activity`, {params: {page}}),
+  remove: (groupId: string) => api.post('/api/group/deleteGroup', {groupId}),
 
-  // Group chat
   getGroupMessages: (groupId: string, page: number = 1) =>
     api.get(`/api/group/${groupId}/messages`, {params: {page}}),
-
-  sendGroupMessage: (groupId: string, message: string) =>
-    api.post(`/api/group/${groupId}/messages`, {message}),
-
-  // Group expenses
-  getGroupExpenses: (groupId: string) =>
-    api.get(`/api/split/group/${groupId}/expenses`),
-
-  // User activity feed
-  getUserActivityFeed: (page: number = 1) =>
-    api.get('/api/group/activity/feed', {params: {page}}),
-
-  getUnreadActivityCount: () => api.get('/api/group/activity/unread'),
-
-  markActivityAsRead: (activityId: string) =>
-    api.post('/api/group/activity/read', {activityId}),
 };
 
 export default groupApi;

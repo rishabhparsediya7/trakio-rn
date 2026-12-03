@@ -1,236 +1,190 @@
+import React, {useEffect, useState} from 'react';
+import {ScrollView, View} from 'react-native';
+import DateTimePickerModal from 'react-native-modal-datetime-picker';
+import {useLoad} from '../../hooks/useLoad';
+import {useAuthorizeNavigation} from '../../navigators/navigators';
+import {useTokens} from '../../providers/ThemeContext';
+import moneyApi, {Option} from '../../services/moneyApi';
 import {
-  ActivityIndicator,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import React, {useState} from 'react';
-import {useTheme} from '../../providers/ThemeContext';
-import {darkTheme, lightTheme} from '../../providers/Theme';
-import {commonStyles} from '../../utils/styles';
-import Header from '@organisms/Header';
-import Tabs from '@organisms/tabs';
-import ExpenseScreen from '@organisms/tabs/expenseScreen';
-import FinancialSummaryScreen from '@organisms/tabs/financialSummary';
-import {
-  downloadAndSharePdf,
-  generateAndShareExpenseReport,
-} from '../../utils/fileUtil';
-import FilterButton from '@molecules/filterButton';
-import Icon from 'react-native-vector-icons/SimpleLineIcons';
-import SlideDropdown from '@molecules/dropdown';
-import {categories} from '../../types/categories';
-import {paymentMethods} from '../addExpense';
+  Button,
+  Card,
+  Header,
+  Loading,
+  Screen,
+  Segmented,
+  SectionLabel,
+  T,
+  Tap,
+  rupees,
+  shortDate,
+  useSnack,
+} from '../../ui';
+import {generateAndShareExpenseReport} from '../../utils/fileUtil';
 
-type ExportDataProps = {
-  navigation: any;
-};
+type Range = 'week' | 'month' | 'year' | 'custom';
+type Source = 'all' | 'personal' | 'split';
 
-type selectedTabType = 'expenses' | 'financialSummary';
+const day = (d: Date) => d.toISOString().slice(0, 10);
 
-const ExportData = ({navigation}: ExportDataProps) => {
-  const filterOptions = [
-    'Month',
-    'Week',
-    'Today',
-    'Custom',
-    'Year',
-    'Category',
-    'Payment Method',
-  ];
-
-  const {theme} = useTheme();
-  const colors = theme === 'dark' ? darkTheme : lightTheme;
-  const [selectedTab, setSelectedTab] = useState<selectedTabType>('expenses');
-  const [selectedFilter, setSelectedFilter] = useState('Month');
-  const [categoryId, setCategoryId] = useState<string | undefined>(undefined);
-  const [loading, setLoading] = useState(false);
-  const [paymentMethodId, setPaymentMethodId] = useState<string | undefined>(
-    undefined,
+/** A PDF of your spending for a period, optionally one category or kind. */
+const ExportData = () => {
+  const t = useTokens();
+  const say = useSnack();
+  const nav = useAuthorizeNavigation();
+  const [range, setRange] = useState<Range>('month');
+  const [source, setSource] = useState<Source>('all');
+  const [cats, setCats] = useState<Option[]>([]);
+  const [cat, setCat] = useState<number | null>(null);
+  const [from, setFrom] = useState(
+    () => new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   );
-  const [filterQuery, setFilterQuery] = useState('');
+  const [to, setTo] = useState(new Date());
+  const [picking, setPicking] = useState<'from' | 'to' | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  const styles = StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: colors.background,
-    },
-    text: {
-      fontSize: 20,
-      color: colors.buttonText,
-      ...commonStyles.textDefault,
-    },
-    content: {
-      flex: 1,
-    },
-    filters: {
-      flexDirection: 'row',
-      gap: 8,
-      paddingHorizontal: 20,
-      paddingVertical: 16,
-    },
-    dataContainer: {
-      flex: 1,
-    },
-    buttonContainer: {
-      padding: 16,
-    },
-    filterContainer: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-    },
-    button: {
-      backgroundColor: colors.inputBackground,
-      padding: 16,
-      borderRadius: 8,
-      alignItems: 'center',
-      borderColor: colors.buttonText,
-      borderWidth: 1,
-    },
-    buttonText: {
-      fontSize: 16,
-      color: colors.buttonText,
-      ...commonStyles.textDefault,
-    },
-    filterButton: {
-      alignItems: 'center',
-      paddingVertical: 8,
-      paddingHorizontal: 16,
-    },
-    filterIcon: {
-      transform: [{rotate: '90deg'}],
-    },
-  });
+  useEffect(() => {
+    moneyApi
+      .options()
+      .then(o => setCats(o.categories))
+      .catch(() => {});
+  }, []);
 
-  const handleExpensesPress = () => {
-    setSelectedTab('expenses');
+  const query = () => {
+    const p = new URLSearchParams();
+    p.set('filter', range);
+    if (range === 'custom') {
+      p.set('startDate', day(from));
+      p.set('endDate', day(to));
+    }
+    if (source !== 'all') {p.set('source', source);}
+    if (cat) {p.set('categoryId', String(cat));}
+    return p.toString();
   };
 
-  const handleFinancialSummaryPress = () => {
-    setSelectedTab('financialSummary');
-  };
+  const preview = useLoad(async () => {
+    return moneyApi.list({
+      filter: range,
+      startDate: range === 'custom' ? day(from) : undefined,
+      endDate: range === 'custom' ? day(to) : undefined,
+      source: source === 'all' ? undefined : source,
+      categoryId: cat ? String(cat) : undefined,
+      limit: 1,
+    });
+  }, [range, source, cat, from.getTime(), to.getTime()]);
 
-  const handleClearFilters = () => {
-    setSelectedFilter('Month');
-    setCategoryId(undefined);
-    setPaymentMethodId(undefined);
-  };
-
-  const setCategory = (categoryId: string) => {
-    setCategoryId(categoryId);
-  };
-
-  const setPaymentMethod = (paymentMethodId: string) => {
-    setPaymentMethodId(paymentMethodId);
-  };
-
-  const handleExportPress = async () => {
-    const query = filterQuery.split('?')[1];
+  const exportPdf = async () => {
+    setBusy(true);
     try {
-      setLoading(true);
-      await generateAndShareExpenseReport(query);
-    } catch (error) {
-      console.error('Error during report generation:', error);
-      setLoading(false);
+      await generateAndShareExpenseReport(query());
+    } catch {
+      say('Could not make the report. Try again.');
     } finally {
-      setLoading(false);
+      setBusy(false);
     }
   };
 
   return (
-    <View style={styles.container}>
-      <Header
-        showBackButton
-        showImage={false}
-        title="Export Data"
-        onBackPress={() => navigation.goBack()}
-      />
-      <View style={styles.content}>
-        <Tabs
-          handleExpensesPress={handleExpensesPress}
-          handleFinancialSummaryPress={handleFinancialSummaryPress}
+    <Screen
+      footer={
+        <Button
+          label="Export as PDF"
+          tone="money"
+          lift
+          loading={busy}
+          onPress={exportPdf}
         />
-        <View style={styles.filterContainer}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.filters}
-            contentContainerStyle={{
-              paddingRight: 40,
-              alignItems: 'center',
-              gap: 8,
-            }}>
-            {filterOptions.map((option, index) => {
-              if (index > 4 && option === 'Category') {
-                return (
-                  <SlideDropdown
-                    title={option}
-                    options={categories}
-                    handleSelectCategory={setCategory}
-                    reset={categoryId === undefined}
-                  />
-                );
-              } else if (index > 4 && option === 'Payment Method') {
-                return (
-                  <SlideDropdown
-                    title={option}
-                    options={paymentMethods}
-                    handleSelectPaymentMethod={setPaymentMethod}
-                    reset={paymentMethodId === undefined}
-                  />
-                );
-              }
-              return (
-                <FilterButton
-                  key={option}
-                  label={option}
-                  selected={selectedFilter === option}
-                  onPress={() => setSelectedFilter(option)}
-                  colors={colors}
-                />
-              );
-            })}
-          </ScrollView>
-          <TouchableOpacity style={styles.filterButton}>
-            <Icon
-              name="equalizer"
-              style={styles.filterIcon}
-              size={22}
-              color={colors.inputText}
-            />
-          </TouchableOpacity>
+      }>
+      <Header onBack={() => nav.goBack()} title="Report" />
+
+      <SectionLabel>Period</SectionLabel>
+      <Segmented<Range>
+        value={range}
+        onChange={setRange}
+        options={[
+          {key: 'week', label: 'Week'},
+          {key: 'month', label: 'Month'},
+          {key: 'year', label: 'Year'},
+          {key: 'custom', label: 'Dates'},
+        ]}
+      />
+      {range === 'custom' ? (
+        <View style={{flexDirection: 'row', gap: 8}}>
+          {(['from', 'to'] as const).map(k => (
+            <View key={k} style={{flex: 1}}>
+              <Tap
+                onPress={() => setPicking(k)}
+                style={{
+                  height: 60,
+                  borderRadius: 24,
+                  backgroundColor: t.surface,
+                  paddingHorizontal: 20,
+                  justifyContent: 'center',
+                }}>
+                <T v="label" color={t.muted}>
+                  {k === 'from' ? 'From' : 'To'}
+                </T>
+                <T v="bodySemi">
+                  {shortDate((k === 'from' ? from : to).toISOString())}
+                </T>
+              </Tap>
+            </View>
+          ))}
         </View>
-        <View style={styles.dataContainer}>
-          {selectedTab === 'expenses' && (
-            <ExpenseScreen
-              filter={selectedFilter}
-              categoryId={categoryId}
-              paymentMethodId={paymentMethodId}
-              handleClearFilters={handleClearFilters}
-              setFilterQuery={setFilterQuery}
-            />
-          )}
-          {selectedTab === 'financialSummary' && <FinancialSummaryScreen />}
-        </View>
-        <View style={styles.buttonContainer}>
-          <TouchableOpacity
-            style={styles.button}
-            onPress={handleExportPress}
-            disabled={loading}>
-            <Text style={styles.buttonText}>
-              {loading ? (
-                <ActivityIndicator size="small" color={colors.inputText} />
-              ) : (
-                'Export or Share'
-              )}
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-    </View>
+      ) : null}
+
+      <SectionLabel>What to include</SectionLabel>
+      <Segmented<Source>
+        value={source}
+        onChange={setSource}
+        options={[
+          {key: 'all', label: 'Everything'},
+          {key: 'personal', label: 'Just mine'},
+          {key: 'split', label: 'Split shares'},
+        ]}
+      />
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{gap: 6}}>
+        <Segmented<string>
+          scroll
+          value={cat === null ? 'all' : String(cat)}
+          onChange={k => setCat(k === 'all' ? null : Number(k))}
+          options={[
+            {key: 'all', label: 'All categories'},
+            ...cats.map(c => ({key: String(c.id), label: c.name})),
+          ]}
+        />
+      </ScrollView>
+
+      <Card padded>
+        {preview.data ? (
+          <>
+            <T v="h1">{rupees(Number(preview.data.total))}</T>
+            <T v="body" color={t.muted}>
+              {preview.data.count}{' '}
+              {preview.data.count === 1 ? 'expense' : 'expenses'} go in this
+              report
+            </T>
+          </>
+        ) : (
+          <Loading />
+        )}
+      </Card>
+
+      <DateTimePickerModal
+        isVisible={picking !== null}
+        mode="date"
+        date={picking === 'to' ? to : from}
+        maximumDate={new Date()}
+        onConfirm={d => {
+          if (picking === 'from') {setFrom(d);}
+          else {setTo(d);}
+          setPicking(null);
+        }}
+        onCancel={() => setPicking(null)}
+      />
+    </Screen>
   );
 };
 

@@ -72,6 +72,30 @@
     {
       "path": "assets/fonts/Inter_18pt-Regular.ttf",
       "sha1": "bd1976c1f019853ab6143ef1246e25aa66fd990e"
+    },
+    {
+      "path": "assets/fonts/BricolageGrotesque-Bold.ttf",
+      "sha1": "fdfb5cf060d10cce7cf8a3cb2b0ff72f7c8c31bf"
+    },
+    {
+      "path": "assets/fonts/BricolageGrotesque-Medium.ttf",
+      "sha1": "8ec8e74b05a66dc937a6b3233ec8f67586eb9b42"
+    },
+    {
+      "path": "assets/fonts/BricolageGrotesque-SemiBold.ttf",
+      "sha1": "ee6dd1a23868124c02bf24029f55cbe1e9a63851"
+    },
+    {
+      "path": "assets/fonts/Figtree-Bold.ttf",
+      "sha1": "d916f8e4e251698d5c8743e078337ebaafd1974b"
+    },
+    {
+      "path": "assets/fonts/Figtree-Medium.ttf",
+      "sha1": "6556e09a41764a53e021e93f82a873a740dcd008"
+    },
+    {
+      "path": "assets/fonts/Figtree-SemiBold.ttf",
+      "sha1": "f16363cccee2c2abb32af11d0a65402550381308"
     }
   ]
 }

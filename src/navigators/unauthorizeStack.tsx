@@ -13,7 +13,7 @@ export type UnauthorizeNavigationStackList = {
   Onboarding: undefined;
   Login: undefined;
   Signup: undefined;
-  OTPVerification: undefined;
+  OTPVerification: {email: string; signupToken: string};
   SignIn: undefined;
   SignUp: undefined;
   OtpVerification: undefined;

@@ -1,85 +1,48 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import {Platform, Share, Alert} from 'react-native';
-import ReactNativeBlobUtil, {FetchBlobResponse} from 'react-native-blob-util';
+import {Platform, Share} from 'react-native';
+import ReactNativeBlobUtil from 'react-native-blob-util';
 
-// not used
-export const downloadAndSharePdf = async (
-  fileUrl: string,
-  suggestedFileName: string,
+/**
+ * Downloads a file from the API with the signed-in person's token and opens
+ * it. On Android it opens in a viewer app (share from there); on iOS the
+ * share sheet takes the file directly.
+ */
+export const downloadAndOpen = async (
+  path: string,
+  fileName: string,
+  mime: string,
 ) => {
-  try {
-    // 1. Fetch the file and save it to a temporary cache directory
-    const resp = await ReactNativeBlobUtil.config({
-      fileCache: true, // important for getting the file path
-      path: `${ReactNativeBlobUtil.fs.dirs.CacheDir}/${suggestedFileName}`,
-    }).fetch('GET', fileUrl);
-
-    const filePath = resp.path();
-    const shareableFilePath =
-      Platform.OS === 'android' ? `file://${filePath}` : filePath;
-
-    await Share.share({
-      title: 'Save PDF',
-      message: `Here is your document: ${suggestedFileName}`,
-      url: shareableFilePath,
-    });
-
-    // The user has now handled the file. We can clean up the temp file if needed,
-    // though the OS will eventually clear the cache.
-    // await ReactNativeBlobUtil.fs.unlink(filePath);
-  } catch (error) {
-    if (
-      error instanceof Error &&
-      error.message.includes('User did not share')
-    ) {
-      console.log('User cancelled the share process.');
-    } else {
-      console.error('An error occurred:', error);
-      Alert.alert('Error', 'Could not download or share the file.');
-    }
+  const token = await AsyncStorage.getItem('token');
+  if (!token) {throw new Error('Not signed in');}
+  const target = `${ReactNativeBlobUtil.fs.dirs.CacheDir}/${fileName}`;
+  const resp = await ReactNativeBlobUtil.config({
+    path: target,
+    fileCache: true,
+  }).fetch('GET', `${process.env.BASE_URL}${path}`, {
+    Authorization: `Bearer ${token}`,
+  });
+  if (resp.info().status >= 400) {
+    throw new Error(`Server responded with status ${resp.info().status}`);
+  }
+  if (Platform.OS === 'android') {
+    await ReactNativeBlobUtil.android.actionViewIntent(resp.path(), mime);
+  } else {
+    await Share.share({url: resp.path(), title: fileName});
   }
 };
 
-export const generateAndShareExpenseReport = async (filterQuery: string) => {
-  const BASE_URL = process.env.BASE_URL;
-  const endpoint = `${BASE_URL}/api/expense/generate-report?${filterQuery}`;
-  const suggestedFileName = `Expense-Report-${Date.now()}.pdf`;
+/** A PDF of your spending, filtered like the expense list (query string). */
+export const generateAndShareExpenseReport = (filterQuery: string) =>
+  downloadAndOpen(
+    `/api/expense/generate-report?${filterQuery}`,
+    `Trakio-report-${Date.now()}.pdf`,
+    'application/pdf',
+  );
 
-  try {
-    const tempFilePath = `${ReactNativeBlobUtil.fs.dirs.CacheDir}/${suggestedFileName}`;
-    const token = await AsyncStorage.getItem('token');
-
-    if (!token) {
-      throw new Error('Token not found');
-    }
-    const resp: FetchBlobResponse = await ReactNativeBlobUtil.config({
-      path: tempFilePath,
-      fileCache: true,
-    }).fetch('GET', endpoint, {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-    });
-
-    if (resp.info().status >= 400) {
-      throw new Error(`Server responded with status: ${resp.info().status}`);
-    }
-
-    const filePath = resp.path();
-    const shareableFilePath =
-      Platform.OS === 'android' ? `file://${filePath}` : filePath;
-
-    console.log('[PDF] Triggering Share dialog with URI:', shareableFilePath);
-
-    await Share.share({
-      title: 'Export Expense Report',
-      url: shareableFilePath,
-    });
-  } catch (error) {
-    console.error('Error during report generation:', error);
-    Alert.alert(
-      'Export Failed',
-      'Could not generate the report. Please try again.',
-    );
-    throw error;
-  }
-};
+/** A group's expenses and payments as a spreadsheet. */
+export const exportGroupCsv = (groupId: string, name: string) =>
+  downloadAndOpen(
+    `/api/group/${groupId}/export`,
+    `${name.replace(/[^\w-]+/g, '-')}-${Date.now()}.csv`,
+    'text/csv',
+  );

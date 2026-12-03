@@ -139,7 +139,10 @@ const SignUpScreen = ({navigation}) => {
         last_name: lastName,
       });
       if (result.success) {
-        navigation.navigate('OTPVerification', {email});
+        navigation.navigate('OTPVerification', {
+          email,
+          signupToken: result.signupToken,
+        });
       } else {
         setError(result.message);
       }

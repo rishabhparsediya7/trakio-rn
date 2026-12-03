@@ -13,6 +13,7 @@ import {BottomSheetTextInput} from '@gorhom/bottom-sheet';
 import {useTheme} from '../../providers/ThemeContext';
 import {darkTheme, lightTheme} from '../../providers/Theme';
 import AppText, {AppTextProps} from '@atoms/AppText';
+import {type} from '../../theme/type';
 
 export interface AppInputProps extends TextInputProps {
   label?: string;
@@ -73,11 +74,12 @@ const AppInput: React.FC<AppInputProps> = ({
           styles.inputContainer,
           {
             backgroundColor: colors.inputBackground,
+            // Only a ring when it matters: focus or an error.
             borderColor: error
               ? colors.error
               : isFocused
               ? colors.primary
-              : colors.border,
+              : 'transparent',
           },
         ]}>
         {variant === 'phone' && (
@@ -128,15 +130,15 @@ const styles = StyleSheet.create({
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 12,
-    borderWidth: 1,
-    minHeight: 56,
-    paddingHorizontal: 12,
+    borderRadius: 24,
+    borderWidth: 2,
+    minHeight: 60,
+    paddingHorizontal: 20,
     overflow: 'hidden',
   },
   input: {
     flex: 1,
-    fontSize: 16,
+    ...type.body,
     paddingVertical: 8,
     textAlignVertical: 'center',
   },
@@ -153,7 +155,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderRightWidth: 1,
     marginRight: 12,
-    marginLeft: -12, // Offset the paddingHorizontal of inputContainer
+    marginLeft: -20, // Offset the paddingHorizontal of inputContainer
   },
   phonePrefixText: {
     fontSize: 16,

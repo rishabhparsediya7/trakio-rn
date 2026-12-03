@@ -1,18 +1,16 @@
 import {Platform} from 'react-native';
 
+// Older weight names, now drawn from Figtree (the app's text font).
 export const fonts = {
-  black: Platform.select({ios: 'System', android: 'Inter_18pt-Black'}),
-  default: Platform.select({ios: 'System', android: 'Inter_18pt-Regular'}),
-  bold: Platform.select({ios: 'System', android: 'Inter_18pt-Bold'}),
-  medium: Platform.select({ios: 'System', android: 'Inter_18pt-Medium'}),
-  light: Platform.select({ios: 'System', android: 'Inter_18pt-Light'}),
-  extraBold: Platform.select({ios: 'System', android: 'Inter_18pt-ExtraBold'}),
-  thin: Platform.select({ios: 'System', android: 'Inter_18pt-Thin'}),
-  extraLight: Platform.select({
-    ios: 'System',
-    android: 'Inter_18pt-ExtraLight',
-  }),
-  semiBold: Platform.select({ios: 'System', android: 'Inter_18pt-SemiBold'}),
+  black: Platform.select({ios: 'Figtree', android: 'Figtree-Bold'}),
+  default: Platform.select({ios: 'Figtree', android: 'Figtree-Medium'}),
+  bold: Platform.select({ios: 'Figtree', android: 'Figtree-Bold'}),
+  medium: Platform.select({ios: 'Figtree', android: 'Figtree-Medium'}),
+  light: Platform.select({ios: 'Figtree', android: 'Figtree-Medium'}),
+  extraBold: Platform.select({ios: 'Figtree', android: 'Figtree-Bold'}),
+  thin: Platform.select({ios: 'Figtree', android: 'Figtree-Medium'}),
+  extraLight: Platform.select({ios: 'Figtree', android: 'Figtree-Medium'}),
+  semiBold: Platform.select({ios: 'Figtree', android: 'Figtree-SemiBold'}),
 };
 
 export const commonStyles = {

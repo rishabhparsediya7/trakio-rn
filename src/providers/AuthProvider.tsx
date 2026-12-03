@@ -150,30 +150,11 @@ export default function AuthProvider({children}: PropsWithChildren) {
         },
       });
       const result = await response.json();
-      if (result.success) {
-        await Promise.all([
-          AsyncStorage.setItem('userId', result.userId),
-          AsyncStorage.setItem('token', result.token),
-          AsyncStorage.setItem('refreshToken', result.refreshToken || ''),
-        ]);
-        setUser({
-          userId: result?.userId || '',
-          email: result?.email || '',
-          name: first_name + ' ' + last_name || '',
-          photoUrl: result?.photoUrl || '',
-          token: result?.token || '',
-          loggedIn: true,
-          budget: result?.budget || 0,
-          income: result?.income || 0,
-          phoneNumber: result?.phoneNumber || '',
-          userLoginProvider: result?.userLoginProvider || '',
-        });
-        return result;
-      } else {
-        throw new Error(result.message);
-      }
+      // No session yet: the account is created once the email is verified.
+      return result;
     } catch (error) {
       console.log('🚀 ~ signupWithPassword ~ error:', error);
+      return {success: false, message: 'Something went wrong'};
     } finally {
       setLoading(false);
     }
@@ -304,11 +285,11 @@ export default function AuthProvider({children}: PropsWithChildren) {
       if (!socket.connected) {
         socket.connect();
       }
-      socket.emit('register', user.userId);
-      console.log('🔌 Socket connected and registered for user:', user.userId);
 
-      // Register for push notifications
-      registerForNotifications(user.userId);
+      // Register for push notifications, unless turned off in Profile
+      AsyncStorage.getItem('notificationsOff').then(off => {
+        if (off !== 'true') registerForNotifications(user.userId);
+      });
 
       // Set up foreground notification handler
       const unsubscribeForeground = setupForegroundHandler();
@@ -332,18 +313,17 @@ export default function AuthProvider({children}: PropsWithChildren) {
     setLoading(true);
     try {
       const response = await api.get('/api/users/me');
-      setUser({
-        name: response.data?.user?.name,
-        photoUrl: response.data?.user?.profilePicture,
-        userId: response.data?.user?.id,
+      const profile = response.data.data;
+      setUser(previous => ({
+        ...previous,
+        name: profile.name,
+        photoUrl: profile.profilePicture,
+        userId: profile.id,
         loggedIn: true,
-        token: response.data?.user?.token,
-        email: response.data?.user?.email,
-        budget: response.data?.user?.budget,
-        income: response.data?.user?.income,
-        phoneNumber: response.data?.user?.phoneNumber,
-        userLoginProvider: response.data?.user?.userLoginProvider,
-      });
+        email: profile.email,
+        phoneNumber: profile.phoneNumber,
+        userLoginProvider: profile.userLoginProvider,
+      }));
     } catch (error) {
       console.log(error);
     } finally {

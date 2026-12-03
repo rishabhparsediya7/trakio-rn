@@ -1,4 +1,5 @@
 import {useNavigation} from '@react-navigation/native';
+import {toDate} from '../../ui/format';
 import React, {
   memo,
   useCallback,
@@ -40,7 +41,6 @@ import Header from '@organisms/Header';
 import {darkTheme, lightTheme} from '../../providers/Theme';
 import {useTheme} from '../../providers/ThemeContext';
 import api from '../../services/api';
-import {useHomeStore} from '../../store';
 import {formatDate} from '../../utils/formatDate';
 
 interface DraftExpense {
@@ -58,7 +58,6 @@ const QuickAddExpenseScreen = () => {
   const colors = theme === 'dark' ? darkTheme : lightTheme;
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
-  const {addExpenseToRecent} = useHomeStore();
 
   // Pulse animation for the Magic button
   const pulse = useSharedValue(1);
@@ -158,15 +157,10 @@ const QuickAddExpenseScreen = () => {
     }
     setIsSaving(true);
     try {
-      const response = await api.post('/api/expense/bulk-add', {
-        verifiedExpenses: drafts,
+      const response = await api.post('/api/expense/add', {
+        expenses: drafts,
       });
       if (response.data?.success) {
-        // Sync saved expenses to home screen
-        const savedExpenses = response.data?.data;
-        if (Array.isArray(savedExpenses)) {
-          savedExpenses.forEach((expense: any) => addExpenseToRecent(expense));
-        }
         Alert.alert(
           'Success ✨',
           `AI successfully added ${drafts.length} expenses`,
@@ -221,7 +215,7 @@ const QuickAddExpenseScreen = () => {
           gap: 12,
         },
         magicText: {
-          color: '#FFFFFF',
+          color: colors.buttonTextPrimary,
         },
         draftHeader: {
           flexDirection: 'row',
@@ -263,7 +257,7 @@ const QuickAddExpenseScreen = () => {
           flex: 1,
         },
         draftAmount: {
-          color: '#6C63FF',
+          color: colors.primary,
           marginLeft: 10,
         },
         actionBtn: {
@@ -275,7 +269,7 @@ const QuickAddExpenseScreen = () => {
           marginLeft: 8,
         },
         saveBtnInner: {
-          backgroundColor: '#4CAF5015',
+          backgroundColor: colors.success + '22',
         },
         deleteAction: {
           justifyContent: 'center',
@@ -357,11 +351,11 @@ const QuickAddExpenseScreen = () => {
                 disabled={isParsing}
                 style={styles.magicButton}>
                 <LinearGradient
-                  colors={['#6C63FF', '#3F37C9']}
+                  colors={[colors.primary, colors.primary]}
                   start={{x: 0, y: 0}}
                   end={{x: 1, y: 0}}
                   style={styles.magicGradient}>
-                  <Icon name="auto-fix" size={20} color="#FFF" />
+                  <Icon name="auto-fix" size={20} color={colors.buttonTextPrimary} />
                   <AppText variant="h6" style={styles.magicText}>
                     {isParsing ? 'Analyzing...' : 'Magic Analyze ✨'}
                   </AppText>
@@ -376,7 +370,7 @@ const QuickAddExpenseScreen = () => {
                     <Icon
                       name="auto-fix"
                       size={20}
-                      color="#6C63FF"
+                      color={colors.primary}
                       style={{marginRight: 6}}
                     />
                     <AppText variant="h6" weight="semiBold">
@@ -426,7 +420,7 @@ const QuickAddExpenseScreen = () => {
               <Icon
                 name="brain"
                 size={64}
-                color="#6C63FF"
+                color={colors.primary}
                 style={styles.aiIcon}
               />
               <AppText variant="h6" weight="medium">
@@ -457,7 +451,7 @@ const QuickAddExpenseScreen = () => {
             disabled={isSaving}
             style={styles.magicButton}>
             <LinearGradient
-              colors={['#6C63FF', '#3F37C9']}
+              colors={[colors.primary, colors.primary]}
               start={{x: 0, y: 0}}
               end={{x: 1, y: 0}}
               style={styles.magicGradient}>
@@ -476,7 +470,7 @@ const QuickAddExpenseScreen = () => {
         mode="date"
         date={
           activeDateIndex !== null
-            ? new Date(drafts[activeDateIndex].expenseDate)
+            ? toDate(drafts[activeDateIndex].expenseDate)
             : new Date()
         }
         onConfirm={handleConfirmDate}
@@ -552,7 +546,7 @@ const MemoizedDraftItem = memo(
               borderBottomRightRadius: 16,
               marginLeft: 8,
             }}>
-            <Icon name="delete-outline" size={28} color="#FFF" />
+            <Icon name="delete-outline" size={28} color={colors.buttonTextPrimary} />
           </TouchableOpacity>
         )}
         overshootRight={false}>
@@ -571,7 +565,7 @@ const MemoizedDraftItem = memo(
                 styles.rowContainer,
                 {
                   backgroundColor:
-                    theme === 'dark' ? colors.cardBackground : '#FFF',
+                    colors.cardBackground,
                 },
               ]}>
               {isEditing ? (
@@ -610,13 +604,13 @@ const MemoizedDraftItem = memo(
                         inputStyle={{
                           fontSize: 16,
                           fontWeight: '700',
-                          color: '#6C63FF',
+                          color: colors.primary,
                           paddingVertical: 4,
                           backgroundColor: 'transparent',
                           borderWidth: 0,
                         }}
                         leftIcon={
-                          <Icon name="currency-inr" size={16} color="#6C63FF" />
+                          <Icon name="currency-inr" size={16} color={colors.primary} />
                         }
                       />
                     </View>
@@ -657,7 +651,7 @@ const MemoizedDraftItem = memo(
                         styles.saveBtnInner,
                         {marginBottom: 0, marginTop: 0, marginLeft: 'auto'},
                       ]}>
-                      <Icon name="check" size={24} color="#4CAF50" />
+                      <Icon name="check" size={24} color={colors.success} />
                     </TouchableOpacity>
                   </View>
                 </View>
