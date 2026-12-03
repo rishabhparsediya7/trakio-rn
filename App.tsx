@@ -17,6 +17,7 @@ import {darkTheme, lightTheme} from './src/providers/Theme';
 import {ThemeProvider, useTheme} from './src/providers/ThemeContext';
 import UserProvider from './src/providers/UserContext';
 import socket from './src/utils/socket';
+import {SnackProvider} from './src/ui';
 
 declare const process: {
   env: {
@@ -78,10 +79,12 @@ const AppContent = ({fallbackUI}: {fallbackUI: any}) => {
             edges={['top', 'right', 'bottom', 'left']}>
             <AuthProvider>
               <UserProvider>
-                <NavigationContainer theme={navTheme as any}>
-                  <RootNavigator />
-                  <Toast />
-                </NavigationContainer>
+                <SnackProvider>
+                  <NavigationContainer theme={navTheme as any}>
+                    <RootNavigator />
+                    <Toast />
+                  </NavigationContainer>
+                </SnackProvider>
               </UserProvider>
             </AuthProvider>
           </SafeAreaView>

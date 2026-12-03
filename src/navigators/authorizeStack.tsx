@@ -1,197 +1,100 @@
-import React, {useEffect} from 'react';
-import {createStackNavigator} from '@react-navigation/stack';
-import {StatusBar, Platform} from 'react-native';
-import {useTheme} from '../providers/ThemeContext';
-import {darkTheme, lightTheme} from '../providers/Theme';
-import DrawerNavigator from './drawerNavigator';
 import {RouteProp} from '@react-navigation/native';
-import Expense from '../screens/expense';
-import AddExpense from '../screens/addExpense';
-import ChatScreen from '../screens/chat';
-import FriendChatScreen from '../screens/chat/friendChat';
-import ActionScreen from '../screens/action/addFinanceSummary';
-import EditPersonalInformation from '../screens/action/editPersonalInformation';
-import UpdatePassword from '../screens/action/updatePassword';
+import {createStackNavigator} from '@react-navigation/stack';
+import React from 'react';
+import {StatusBar} from 'react-native';
+import {useTheme} from '../providers/ThemeContext';
 import ExportData from '../screens/action/exportData';
-// Split Expense Screens
-import SplitExpenseList from '../screens/splitExpense';
-import CreateSplitExpense from '../screens/splitExpense/create';
-import SplitExpenseDetail from '../screens/splitExpense/detail';
-import SettlementScreen from '../screens/splitExpense/settle';
-import BalancesScreen from '../screens/splitExpense/balances';
+import UpdatePassword from '../screens/action/updatePassword';
 import QuickAddExpense from '../screens/addExpense/QuickAddExpenseScreen';
-import NotificationsScreen from '../screens/notifications';
-import AddFriends from '../screens/friends/addFriends';
-import Profile from '../screens/profile';
-// Group Screens
-import GroupList from '../screens/groups/GroupList';
-import CreateGroup from '../screens/groups/CreateGroup';
-import GroupDetail from '../screens/groups/GroupDetail';
-import GroupAddExpense from '../screens/groups/GroupAddExpense';
+import FriendChatScreen from '../screens/chat/friendChat';
+import AddMembers from '../screens/groups/AddMembers';
+import Group from '../screens/groups/Group';
 import GroupSettings from '../screens/groups/GroupSettings';
-import GroupChat from '../screens/groups/GroupChat';
-
-type ActionType = 'income' | 'bills' | 'budget' | null;
+import Money from '../screens/money/Money';
+import Profile from '../screens/profile/Profile';
+import ExpenseDetail from '../screens/split/ExpenseDetail';
+import SplitFlow from '../screens/split/SplitFlow';
+import {Entry} from '../services/splitApi';
+import MainTabs from './MainTabs';
 
 export type AuthorizeNavigationStackList = {
-  DrawerNavigator: undefined;
-  AddExpense: undefined;
-  Chat: undefined;
-  FriendChat: {
-    id: string;
-    firstName: string;
-    lastName: string;
-    image: string;
-    lastMessage: string;
-    lastMessageTime: string;
-  };
-  Action: {type: ActionType};
-  EditPersonalInformation: undefined;
+  Tabs: undefined;
+  Group: {groupId: string};
+  GroupSettings: {groupId: string};
+  AddMembers: {groupId: string};
+  /** A new split, an edit (editId), or a personal expense (personal). */
+  NewSplit:
+    | {
+        groupId?: string;
+        friendIds?: string[];
+        editId?: string;
+        personal?: boolean;
+        /** What it was for and its category icon, from a chat's ideas. */
+        note?: string;
+        kind?: string;
+      }
+    | undefined;
+  /** An expense by id, or a payment passed whole (payments have no page of their own on the server). */
+  ExpenseDetail: {splitId: string} | {payment: Entry};
+  Profile: undefined;
+  Money: {tab?: 'over' | 'list' | 'report'} | undefined;
+  /** Everything with one person: splits, payments and messages, as a chat. */
+  FriendChat: {id: string; name?: string; photo?: string | null};
   UpdatePassword: undefined;
   ExportData: undefined;
-  ExpenseList: undefined;
-  // Split Expense routes
-  SplitExpenseList: undefined;
-  CreateSplitExpense: {preselectedFriends?: string[]} | undefined;
-  SplitExpenseDetail: {splitExpenseId: string};
-  SettlementScreen: {
-    friendId: string;
-    friendName: string;
-    amountOwed: number;
-  };
-  Balances: undefined;
   QuickAddExpense: undefined;
-  Notifications: undefined;
-  AddFriends: undefined;
-  Profile: undefined;
-  // Group routes
-  GroupList: undefined;
-  CreateGroup: undefined;
-  GroupDetail: {groupId: string};
-  GroupAddExpense: {groupId: string; members: any[]};
-  GroupSettings: {groupId: string};
-  GroupChat: {groupId: string; groupName: string};
 };
 
 export type AuthorizeNavigationProp<
   RouteName extends keyof AuthorizeNavigationStackList,
 > = RouteProp<AuthorizeNavigationStackList, RouteName>;
 
-const AuthorizeNavigationStack =
-  createStackNavigator<AuthorizeNavigationStackList>();
-const AuthorizeNavigation = () => {
-  const {theme} = useTheme();
-  const isDark = theme === 'dark';
-  const colors = isDark ? darkTheme : lightTheme;
+const Stack = createStackNavigator<AuthorizeNavigationStackList>();
 
+const AuthorizeNavigation = () => {
+  const {t} = useTheme();
   return (
     <>
       <StatusBar
-        barStyle={isDark ? 'light-content' : 'dark-content'}
+        barStyle={t.dark ? 'light-content' : 'dark-content'}
         backgroundColor="transparent"
-        translucent={true}
+        translucent
       />
-      <AuthorizeNavigationStack.Navigator
+      <Stack.Navigator
         screenOptions={{
           headerShown: false,
+          cardStyle: {backgroundColor: t.bg},
           animation: 'slide_from_right',
         }}>
-        <AuthorizeNavigationStack.Screen
-          name="DrawerNavigator"
-          component={DrawerNavigator}
+        <Stack.Screen name="Tabs" component={MainTabs} />
+        <Stack.Screen name="Group" component={Group} />
+        <Stack.Screen name="GroupSettings" component={GroupSettings} />
+        <Stack.Screen
+          name="AddMembers"
+          component={AddMembers}
+          options={{animation: 'slide_from_bottom'}}
         />
-        <AuthorizeNavigationStack.Screen
-          name="AddExpense"
-          component={AddExpense}
+        <Stack.Screen
+          name="NewSplit"
+          component={SplitFlow}
+          options={{animation: 'slide_from_bottom'}}
         />
-        <AuthorizeNavigationStack.Screen name="Chat" component={ChatScreen} />
-        <AuthorizeNavigationStack.Screen
-          name="FriendChat"
-          component={FriendChatScreen}
-        />
-        <AuthorizeNavigationStack.Screen
-          name="Action"
-          component={ActionScreen}
-        />
-        <AuthorizeNavigationStack.Screen
-          name="EditPersonalInformation"
-          component={EditPersonalInformation}
-        />
-        <AuthorizeNavigationStack.Screen
-          name="UpdatePassword"
-          component={UpdatePassword}
-        />
-        <AuthorizeNavigationStack.Screen
-          name="ExportData"
-          component={ExportData}
-        />
-        <AuthorizeNavigationStack.Screen
-          name="ExpenseList"
-          component={Expense}
-        />
-        {/* Split Expense Screens */}
-        <AuthorizeNavigationStack.Screen
-          name="SplitExpenseList"
-          component={SplitExpenseList}
-        />
-        <AuthorizeNavigationStack.Screen
-          name="CreateSplitExpense"
-          component={CreateSplitExpense}
-        />
-        <AuthorizeNavigationStack.Screen
-          name="SplitExpenseDetail"
-          component={SplitExpenseDetail}
-        />
-        <AuthorizeNavigationStack.Screen
-          name="SettlementScreen"
-          component={SettlementScreen}
-        />
-        <AuthorizeNavigationStack.Screen
-          name="Balances"
-          component={BalancesScreen}
-        />
-        <AuthorizeNavigationStack.Screen
-          name="QuickAddExpense"
-          component={QuickAddExpense}
-        />
-        <AuthorizeNavigationStack.Screen
-          name="Notifications"
-          component={NotificationsScreen}
-        />
-        <AuthorizeNavigationStack.Screen
-          name="AddFriends"
-          component={AddFriends}
-        />
-        <AuthorizeNavigationStack.Screen
+        <Stack.Screen name="ExpenseDetail" component={ExpenseDetail} />
+        <Stack.Screen
           name="Profile"
           component={Profile}
+          options={{animation: 'slide_from_bottom'}}
         />
-        {/* Group Screens */}
-        <AuthorizeNavigationStack.Screen
-          name="GroupList"
-          component={GroupList}
+        <Stack.Screen
+          name="Money"
+          component={Money}
+          options={{animation: 'slide_from_bottom'}}
         />
-        <AuthorizeNavigationStack.Screen
-          name="CreateGroup"
-          component={CreateGroup}
-        />
-        <AuthorizeNavigationStack.Screen
-          name="GroupDetail"
-          component={GroupDetail}
-        />
-        <AuthorizeNavigationStack.Screen
-          name="GroupAddExpense"
-          component={GroupAddExpense}
-        />
-        <AuthorizeNavigationStack.Screen
-          name="GroupSettings"
-          component={GroupSettings}
-        />
-        <AuthorizeNavigationStack.Screen
-          name="GroupChat"
-          component={GroupChat}
-        />
-      </AuthorizeNavigationStack.Navigator>
+        <Stack.Screen name="FriendChat" component={FriendChatScreen} />
+        <Stack.Screen name="UpdatePassword" component={UpdatePassword} />
+        <Stack.Screen name="ExportData" component={ExportData} />
+        <Stack.Screen name="QuickAddExpense" component={QuickAddExpense} />
+      </Stack.Navigator>
     </>
   );
 };
