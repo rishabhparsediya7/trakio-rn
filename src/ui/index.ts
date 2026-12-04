@@ -2,6 +2,7 @@ export * from './controls';
 export * from './Cookie';
 export * from './format';
 export * from './Icon';
+export * from './Logo';
 export * from './Screen';
 export * from './shapes';
 export * from './Sheet';
