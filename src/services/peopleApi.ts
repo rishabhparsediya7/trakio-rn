@@ -1,4 +1,5 @@
 import api from './api';
+import type {Relation} from './friendsApi';
 
 export interface FoundPerson {
   id: string;
@@ -8,6 +9,7 @@ export interface FoundPerson {
   profilePicture: string | null;
   isPlaceholder: boolean;
   isKnown?: boolean;
+  relation?: Relation;
   isNew?: boolean;
 }
 

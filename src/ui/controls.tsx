@@ -87,6 +87,65 @@ export const Button = ({
   );
 };
 
+/**
+ * The compact button at the end of a list row (Add, Accept, Cancel).
+ * `outline` is for the quiet actions that undo something.
+ */
+export const SmallButton = ({
+  label,
+  onPress,
+  tone = 'tonal',
+  icon,
+  loading,
+  grow,
+}: {
+  label: string;
+  onPress?: () => void;
+  tone?: 'brand' | 'tonal' | 'plain' | 'outline';
+  icon?: IconName;
+  loading?: boolean;
+  grow?: boolean;
+}) => {
+  const t = useTokens();
+  const [bg, fg] = {
+    brand: [t.brand, t.onBrand],
+    tonal: [t.brandC, t.onBrandC],
+    plain: [t.surface2, t.text],
+    outline: ['transparent', t.text],
+  }[tone];
+  return (
+    <Tap
+      onPress={onPress}
+      disabled={loading}
+      accessibilityLabel={label}
+      style={{
+        height: 44,
+        flexGrow: grow ? 1 : 0,
+        flexShrink: 0,
+        paddingHorizontal: 14,
+        borderRadius: 16,
+        backgroundColor: bg,
+        borderWidth: tone === 'outline' ? 1.5 : 0,
+        borderColor: t.line,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 6,
+      }}>
+      {loading ? (
+        <ActivityIndicator color={fg} size="small" />
+      ) : (
+        <>
+          {icon ? <Icon name={icon} color={fg} size={16} weight={2.8} /> : null}
+          <T v="labelSemi" color={fg} numberOfLines={1}>
+            {label}
+          </T>
+        </>
+      )}
+    </Tap>
+  );
+};
+
 /** A row of buttons that share the width. */
 export const ButtonRow = ({
   children,

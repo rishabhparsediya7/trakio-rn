@@ -1,24 +1,26 @@
 import React, {useState} from 'react';
 import {View} from 'react-native';
-import {errorText, useLoad} from '../../hooks/useLoad';
+import {useLoad} from '../../hooks/useLoad';
 import {useTokens} from '../../providers/ThemeContext';
 import friendsApi, {FriendBalance} from '../../services/friendsApi';
 import {
   Avatar,
+  Button,
   Card,
   Empty,
   Header,
-  IconButton,
   Loading,
   Screen,
   SearchField,
   SectionLabel,
+  SmallButton,
   T,
   Tap,
   rupees,
-  useSnack,
+  timeAgo,
 } from '../../ui';
 import {AddFriendSheet} from '../shared/AddFriendSheet';
+import {useFriendActions} from '../shared/friendActions';
 import {InviteCard} from '../shared/FirstRun';
 import {look} from '../shared/look';
 import {PersonSheet, SheetPerson} from '../shared/PersonSheet';
@@ -26,7 +28,6 @@ import {PersonSheet, SheetPerson} from '../shared/PersonSheet';
 /** Everyone you split with, and where you stand with each. */
 const Friends = () => {
   const t = useTokens();
-  const say = useSnack();
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<SheetPerson | null>(null);
   const [adding, setAdding] = useState(false);
@@ -39,14 +40,7 @@ const Friends = () => {
     requests.reload();
   };
 
-  const respond = async (friendId: string, action: 'accept' | 'reject') => {
-    try {
-      await friendsApi.respond(friendId, action);
-      reload();
-    } catch (e) {
-      say(errorText(e, 'Could not answer the request'));
-    }
-  };
+  const act = useFriendActions(reload);
 
   const q = query.trim().toLowerCase();
   const nobody = !!people.data && people.data.people.length === 0;
@@ -77,11 +71,11 @@ const Friends = () => {
         title="Friends"
         big
         right={
-          <IconButton
-            icon="plus"
+          <Button
+            label="Add"
+            icon="addUser"
             tone="tonal"
-            size={52}
-            label="Add a friend"
+            height={52}
             onPress={() => setAdding(true)}
           />
         }
@@ -96,9 +90,34 @@ const Friends = () => {
         />
       )}
 
-      {received.length > 0 ? (
+      {received.length + sent.length > 0 && !q ? (
         <>
-          <SectionLabel>Requests</SectionLabel>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 8,
+              paddingHorizontal: 4,
+              paddingTop: 4,
+            }}>
+            <T v="bodySemi" color={t.muted}>
+              Requests
+            </T>
+            <View
+              style={{
+                minWidth: 22,
+                height: 22,
+                paddingHorizontal: 6,
+                borderRadius: 11,
+                backgroundColor: received.length ? t.brand : t.surface2,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <T v="labelSemi" color={received.length ? t.onBrand : t.text}>
+                {received.length + sent.length}
+              </T>
+            </View>
+          </View>
           <Card>
             {received.map((r, i) => {
               const name = `${r.firstName} ${r.lastName}`.trim();
@@ -106,12 +125,67 @@ const Friends = () => {
                 <View
                   key={r.friendId}
                   style={{
+                    padding: 16,
+                    gap: 12,
+                    borderTopWidth: i ? 1 : 0,
+                    borderTopColor: t.line,
+                  }}>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 12,
+                    }}>
+                    <Avatar
+                      id={r.friendId}
+                      name={name}
+                      photo={r.profilePicture}
+                      size={48}
+                      fill={t.brandC}
+                      ink={t.onBrandC}
+                    />
+                    <View style={{flex: 1, minWidth: 0}}>
+                      <T v="bodySemi" numberOfLines={1}>
+                        {name}
+                      </T>
+                      <T v="label" color={t.muted} numberOfLines={1}>
+                        Wants to be friends
+                        {r.createdAt
+                          ? `, ${timeAgo(r.createdAt).toLowerCase()}`
+                          : ''}
+                      </T>
+                    </View>
+                  </View>
+                  <View style={{flexDirection: 'row', gap: 8}}>
+                    <SmallButton
+                      label="Accept"
+                      tone="brand"
+                      grow
+                      loading={act.busy === r.friendId}
+                      onPress={() => act.accept(r.friendId, r.firstName)}
+                    />
+                    <SmallButton
+                      label="Not now"
+                      tone="plain"
+                      grow
+                      onPress={() => act.decline(r.friendId)}
+                    />
+                  </View>
+                </View>
+              );
+            })}
+            {sent.map((r, i) => {
+              const name = `${r.firstName} ${r.lastName}`.trim();
+              return (
+                <View
+                  key={r.friendId}
+                  style={{
+                    paddingHorizontal: 16,
+                    height: 76,
                     flexDirection: 'row',
                     alignItems: 'center',
                     gap: 12,
-                    paddingHorizontal: 18,
-                    height: 80,
-                    borderTopWidth: i ? 1 : 0,
+                    borderTopWidth: received.length + i ? 1 : 0,
                     borderTopColor: t.line,
                   }}>
                   <Avatar
@@ -119,40 +193,41 @@ const Friends = () => {
                     name={name}
                     photo={r.profilePicture}
                     size={48}
-                    fill={t.brandC}
-                    ink={t.onBrandC}
+                    fill={t.surface2}
+                    ink={t.text}
                   />
-                  <T v="bodySemi" style={{flex: 1}} numberOfLines={1}>
-                    {name}
-                  </T>
-                  <Tap
-                    onPress={() => respond(r.friendId, 'reject')}
-                    style={{
-                      height: 44,
-                      paddingHorizontal: 14,
-                      borderRadius: 18,
-                      backgroundColor: t.surface2,
-                      justifyContent: 'center',
-                    }}>
-                    <T v="labelSemi">Not now</T>
-                  </Tap>
-                  <Tap
-                    onPress={() => respond(r.friendId, 'accept')}
-                    style={{
-                      height: 44,
-                      paddingHorizontal: 14,
-                      borderRadius: 18,
-                      backgroundColor: t.brand,
-                      justifyContent: 'center',
-                    }}>
-                    <T v="labelSemi" color={t.onBrand}>
-                      Accept
+                  <View style={{flex: 1, minWidth: 0}}>
+                    <T v="bodySemi" numberOfLines={1}>
+                      {name}
                     </T>
-                  </Tap>
+                    <T v="label" color={t.muted} numberOfLines={1}>
+                      {r.isPlaceholder
+                        ? 'Invited, not on Trakio yet'
+                        : 'You asked, waiting on them'}
+                    </T>
+                  </View>
+                  {r.isPlaceholder ? (
+                    <SmallButton
+                      label="Resend"
+                      tone="outline"
+                      loading={act.busy === r.friendId}
+                      onPress={() => act.add(r.friendId, r.firstName)}
+                    />
+                  ) : (
+                    <SmallButton
+                      label="Cancel"
+                      tone="outline"
+                      loading={act.busy === r.friendId}
+                      onPress={() => act.cancel(r.friendId, r.firstName)}
+                    />
+                  )}
                 </View>
               );
             })}
           </Card>
+          {people.data && !nobody ? (
+            <SectionLabel>Your people</SectionLabel>
+          ) : null}
         </>
       ) : null}
 
@@ -173,6 +248,7 @@ const Friends = () => {
                     photo: p.image,
                     isFriend: p.isFriend,
                     isPlaceholder: p.isPlaceholder,
+                    relation: p.relation,
                     parts: p.parts,
                   })
                 }
@@ -227,12 +303,6 @@ const Friends = () => {
           ) : null}
         </Card>
       )}
-
-      {sent.length > 0 && !q ? (
-        <T v="label" color={t.muted} style={{paddingHorizontal: 4}}>
-          Waiting on {sent.map(s => s.firstName).join(', ')} to accept.
-        </T>
-      ) : null}
 
       <PersonSheet
         person={open}

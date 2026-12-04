@@ -3,19 +3,23 @@ import {View} from 'react-native';
 import {useAuthorizeNavigation} from '../../navigators/navigators';
 import {errorText} from '../../hooks/useLoad';
 import {useTokens} from '../../providers/ThemeContext';
+import {Relation} from '../../services/friendsApi';
 import splitApi from '../../services/splitApi';
 import {
   Avatar,
   Button,
   ButtonRow,
+  Icon,
   IconButton,
   Sheet,
   SlideToConfirm,
+  SmallButton,
   T,
   firstName,
   rupees,
   useSnack,
 } from '../../ui';
+import {DoneChip, useFriendActions} from './friendActions';
 import {look} from './look';
 
 export interface SheetPerson {
@@ -24,6 +28,8 @@ export interface SheetPerson {
   photo?: string | null;
   isFriend?: boolean;
   isPlaceholder?: boolean;
+  /** Where you stand as friends; leave out where it isn't known. */
+  relation?: Relation;
   /** Each place you have a balance with them. Above zero: they owe you. */
   parts: {groupId: string | null; groupName: string | null; amount: number}[];
 }
@@ -52,6 +58,9 @@ export const PersonSheet = ({
   const nav = useAuthorizeNavigation();
   const [busy, setBusy] = useState(false);
   const [reminded, setReminded] = useState<Record<string, boolean>>({});
+  // What you just did here, until the list behind the sheet reloads.
+  const [asked, setAsked] = useState<Record<string, Relation>>({});
+  const friendship = useFriendActions(onChanged);
 
   if (!person) {
     return (
@@ -123,6 +132,64 @@ export const PersonSheet = ({
     });
   };
 
+  const relation =
+    person.id in asked ? asked[person.id] : person.relation ?? null;
+  const showFriendship =
+    person.relation !== undefined && !person.isFriend && relation !== 'friend';
+  const together = person.parts.find(p => p.groupName)?.groupName;
+  const friendshipText =
+    relation === 'received'
+      ? {title: `${name} wants to be friends`, hint: 'Say yes to message here'}
+      : relation === 'sent'
+      ? person.isPlaceholder
+        ? {title: 'Invited', hint: 'Friends as soon as they join'}
+        : {title: 'Request sent', hint: `Waiting on ${name}`}
+      : person.isPlaceholder
+      ? {title: 'Not on Trakio yet', hint: 'Invite them by email'}
+      : {
+          title: 'Not friends yet',
+          hint: together
+            ? `You’re in ${together} together`
+            : 'Friends can message each other',
+        };
+  const working = friendship.busy === person.id;
+  const friendshipAction =
+    relation === 'received' ? (
+      <SmallButton
+        label="Accept"
+        tone="brand"
+        loading={working}
+        onPress={async () => {
+          (await friendship.accept(person.id, name)) &&
+            setAsked(a => ({...a, [person.id]: 'friend'}));
+        }}
+      />
+    ) : relation === 'sent' ? (
+      person.isPlaceholder ? (
+        <DoneChip label="Invited" icon="mail" />
+      ) : (
+        <SmallButton
+          label="Cancel"
+          tone="outline"
+          loading={working}
+          onPress={async () => {
+            (await friendship.cancel(person.id, name)) &&
+              setAsked(a => ({...a, [person.id]: null}));
+          }}
+        />
+      )
+    ) : (
+      <SmallButton
+        label={person.isPlaceholder ? 'Invite' : 'Add'}
+        icon={person.isPlaceholder ? 'mail' : 'plus'}
+        loading={working}
+        onPress={async () => {
+          (await friendship.add(person.id, name)) &&
+            setAsked(a => ({...a, [person.id]: 'sent'}));
+        }}
+      />
+    );
+
   const line =
     balance > 0
       ? `${person.name} owes you`
@@ -157,6 +224,42 @@ export const PersonSheet = ({
           />
         )}
       </View>
+
+      {showFriendship ? (
+        <View
+          style={{
+            padding: 14,
+            paddingLeft: 16,
+            borderRadius: 24,
+            borderWidth: 1.5,
+            borderStyle: 'dashed',
+            borderColor: t.line,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 12,
+          }}>
+          <View
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: 16,
+              backgroundColor: t.brandC,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+            <Icon name="addUser" color={t.onBrandC} size={22} weight={2.2} />
+          </View>
+          <View style={{flex: 1, minWidth: 0}}>
+            <T v="bodySemi" numberOfLines={1}>
+              {friendshipText.title}
+            </T>
+            <T v="label" color={t.muted} numberOfLines={1}>
+              {friendshipText.hint}
+            </T>
+          </View>
+          {friendshipAction}
+        </View>
+      ) : null}
 
       {parts.length > 0 ? (
         <View
