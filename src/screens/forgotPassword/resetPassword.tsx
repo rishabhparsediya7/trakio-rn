@@ -1,227 +1,129 @@
-import React, {useMemo, useState} from 'react';
+import React, {useRef, useState} from 'react';
+import {TextInput, View} from 'react-native';
 import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  StyleSheet,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  ActivityIndicator,
-} from 'react-native';
-import {
-  useNavigation,
   NavigationProp,
   RouteProp,
+  useNavigation,
 } from '@react-navigation/native';
 import {UnauthorizeNavigationStackList} from '../../navigators/unauthorizeStack';
 import api from '../../services/api';
-import Button from '@atoms/Button';
-import Icon from 'react-native-vector-icons/Ionicons';
-import {lightTheme} from '../../providers/Theme';
-import {commonStyles} from '../../utils/styles';
-
-type ForgotPasswordResetRouteProp = RouteProp<
-  UnauthorizeNavigationStackList,
-  'ForgotPasswordReset'
->;
+import {Button, useSnack} from '../../ui';
+import {
+  AuthField,
+  AuthPage,
+  FormError,
+  Heading,
+  HeadingArt,
+  PasswordRules,
+  apiMessage,
+  passwordOk,
+} from '../auth/kit';
 
 type Props = {
-  route: ForgotPasswordResetRouteProp;
+  route: RouteProp<UnauthorizeNavigationStackList, 'ForgotPasswordReset'>;
 };
 
+/** The last step of a forgotten password: choose a new one. */
 const ForgotPasswordResetScreen = ({route}: Props) => {
-  const email = route?.params?.email;
-  const otp = route?.params?.otp;
+  const email = route?.params?.email ?? '';
+  const otp = route?.params?.otp ?? '';
   const navigation =
     useNavigation<NavigationProp<UnauthorizeNavigationStackList>>();
-
+  const say = useSnack();
+  const [password, setPassword] = useState('');
+  const [again, setAgain] = useState('');
+  const [errors, setErrors] = useState<{
+    password?: string;
+    again?: string;
+    form?: string;
+  }>({});
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [secureNewText, setSecureNewText] = useState(true);
-  const [secureConfirmText, setSecureConfirmText] = useState(true);
+  const againRef = useRef<TextInput>(null);
 
-  const colors = lightTheme;
-
-  const handleResetPassword = async () => {
-    if (!newPassword || !confirmPassword) {
-      setError('Please enter new password and confirm it');
+  const save = async () => {
+    const next = {
+      password: passwordOk(password)
+        ? undefined
+        : 'Your password needs everything below',
+      again:
+        again && again !== password
+          ? 'The two passwords don’t match'
+          : undefined,
+    };
+    if (!again && !next.password) {
+      next.again = 'Type the new password again';
+    }
+    setErrors(next);
+    if (next.password || next.again) {
       return;
     }
-    if (newPassword !== confirmPassword) {
-      setError('Passwords do not match');
-      return;
-    }
-
     setLoading(true);
-    setError('');
     try {
-      const response = await api.post('/api/auth/reset-password', {
+      const {data} = await api.post('/api/auth/reset-password', {
         email,
         otp,
-        newPassword,
+        newPassword: password,
       });
-      const result = response.data;
-      if (result.success || response.status === 200) {
-        navigation.navigate('SignIn');
-      } else {
-        setError(result.message || 'Failed to reset password');
+      if (data?.success === false) {
+        setErrors({form: data?.message || 'Could not save the password.'});
+        return;
       }
-    } catch (err: any) {
-      console.log('Reset password error:', err);
-      const message =
-        err.response?.data?.message ||
-        'An error occurred while resetting password';
-      setError(message);
+      say('Password changed. Sign in with the new one.');
+      navigation.navigate('SignIn');
+    } catch (err) {
+      setErrors({form: apiMessage(err, 'Could not save the password.')});
     } finally {
       setLoading(false);
     }
   };
 
-  const styles = useMemo(
-    () =>
-      StyleSheet.create({
-        container: {
-          flex: 1,
-          backgroundColor: colors.background,
-        },
-        scrollContainer: {
-          padding: 24,
-          flexGrow: 1,
-          justifyContent: 'center',
-          paddingTop: Platform.OS === 'ios' ? 20 : 24,
-        },
-        header: {
-          fontSize: 32,
-          marginBottom: 8,
-          ...commonStyles.textExtraBold,
-          color: colors.text,
-        },
-        subHeader: {
-          fontSize: 16,
-          color: colors.text,
-          marginBottom: 32,
-          ...commonStyles.textMedium,
-        },
-        passwordContainer: {
-          flexDirection: 'row',
-          alignItems: 'center',
-          backgroundColor: colors.inputBackground,
-          paddingHorizontal: 14,
-          borderRadius: 10,
-          marginBottom: 18,
-          fontSize: 14,
-          ...commonStyles.textMedium,
-          color: colors.inputText,
-          borderWidth: 1,
-          borderColor: colors.border,
-        },
-        inputInner: {
-          flex: 1,
-          paddingVertical: 14,
-          fontSize: 14,
-          ...commonStyles.textMedium,
-          color: colors.inputText,
-        },
-        button: {
-          backgroundColor: colors.buttonBackground,
-          paddingVertical: 16,
-          borderRadius: 12,
-          alignItems: 'center',
-          marginTop: 8,
-          marginBottom: 20,
-        },
-        buttonText: {
-          color: colors.buttonText,
-          ...commonStyles.textMedium,
-          fontSize: 16,
-        },
-        backButton: {
-          marginTop: 16,
-          alignItems: 'center',
-        },
-        backButtonText: {
-          color: colors.mutedText,
-          ...commonStyles.textMedium,
-          fontSize: 16,
-        },
-        error: {
-          color: colors.error,
-          marginBottom: 16,
-          ...commonStyles.textMedium,
-          fontSize: 16,
-        },
-      }),
-    [],
-  );
-
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 60 : 0}>
-      <ScrollView
-        contentContainerStyle={styles.scrollContainer}
-        keyboardShouldPersistTaps="handled">
-        <Text style={styles.header}>Reset Password</Text>
-        <Text style={styles.subHeader}>Please enter your new password</Text>
-
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-
-        <View style={styles.passwordContainer}>
-          <TextInput
-            style={styles.inputInner}
-            placeholder="New Password"
-            placeholderTextColor={colors.inputText}
-            value={newPassword}
-            onChangeText={setNewPassword}
-            secureTextEntry={secureNewText}
-          />
-          <TouchableOpacity onPress={() => setSecureNewText(!secureNewText)}>
-            <Icon
-              name={secureNewText ? 'eye-off' : 'eye'}
-              size={20}
-              color={colors.mutedText}
-            />
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.passwordContainer}>
-          <TextInput
-            style={styles.inputInner}
-            placeholder="Confirm New Password"
-            placeholderTextColor={colors.inputText}
-            value={confirmPassword}
-            onChangeText={setConfirmPassword}
-            secureTextEntry={secureConfirmText}
-          />
-          <TouchableOpacity
-            onPress={() => setSecureConfirmText(!secureConfirmText)}>
-            <Icon
-              name={secureConfirmText ? 'eye-off' : 'eye'}
-              size={20}
-              color={colors.mutedText}
-            />
-          </TouchableOpacity>
-        </View>
-
-        <Button
-          title="Reset Password"
-          onPress={handleResetPassword}
-          loading={loading}
-          style={{marginTop: 8, marginBottom: 20}}
-        />
-
-        <TouchableOpacity
-          onPress={() => navigation.navigate('SignIn')}
-          style={styles.backButton}>
-          <Text style={styles.backButtonText}>Back to Login</Text>
-        </TouchableOpacity>
-      </ScrollView>
-    </KeyboardAvoidingView>
+    <AuthPage onBack={() => navigation.goBack()}>
+      <View style={{height: 4}} />
+      <HeadingArt icon="lock" />
+      <Heading
+        title="Set a new password"
+        sub="Make it one you don’t use anywhere else."
+      />
+      <View style={{height: 6}} />
+      <AuthField
+        label="New password"
+        secret
+        value={password}
+        onChangeText={text => {
+          setPassword(text);
+          setErrors(e => ({...e, password: undefined, form: undefined}));
+        }}
+        error={errors.password}
+        autoFocus
+        autoCapitalize="none"
+        autoComplete="new-password"
+        textContentType="newPassword"
+        returnKeyType="next"
+        submitBehavior="submit"
+        onSubmitEditing={() => againRef.current?.focus()}
+      />
+      <PasswordRules password={password} />
+      <AuthField
+        label="Type it again"
+        secret
+        inputRef={againRef}
+        value={again}
+        onChangeText={text => {
+          setAgain(text);
+          setErrors(e => ({...e, again: undefined, form: undefined}));
+        }}
+        error={errors.again}
+        autoCapitalize="none"
+        autoComplete="new-password"
+        textContentType="newPassword"
+        returnKeyType="done"
+        onSubmitEditing={save}
+      />
+      <FormError text={errors.form} />
+      <View style={{flex: 1, minHeight: 8}} />
+      <Button label="Save new password" onPress={save} loading={loading} />
+    </AuthPage>
   );
 };
 
