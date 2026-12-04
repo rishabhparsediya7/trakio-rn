@@ -1,294 +1,149 @@
-import React, {useMemo, useState} from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
-import Toast from 'react-native-toast-message';
-import Icon from 'react-native-vector-icons/Ionicons';
-import Icons from '@atoms/icons';
-import Button from '@atoms/Button';
-import {useAuthorizeNavigation} from '../../navigators/navigators';
+import React, {useRef, useState} from 'react';
+import {TextInput, View} from 'react-native';
 import {useAuth} from '../../providers/AuthProvider';
-import {lightTheme} from '../../providers/Theme';
-import {commonStyles} from '../../utils/styles';
+import {Button, Wordmark} from '../../ui';
+import {
+  AuthField,
+  AuthPage,
+  FootLink,
+  FormError,
+  GoogleButton,
+  Heading,
+  OrLine,
+  TextButton,
+} from '../auth/kit';
 import {googleSignIn} from './googleSigninUtil';
 
+const isEmail = (text: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text);
+
 const SignInScreen = ({navigation}) => {
-  const {signInWithGoogle} = useAuth();
-  const [signInForm, setSignInForm] = useState({
-    email: '',
-    password: '',
-  });
-  const [error, setError] = useState('');
-  const [secureText, setSecureText] = useState(true);
+  const {signInWithPassword, signInWithGoogle} = useAuth();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [errors, setErrors] = useState<{email?: string; password?: string}>({});
+  const [googleError, setGoogleError] = useState('');
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
-  const {signInWithPassword} = useAuth();
-  const authNavigation = useAuthorizeNavigation();
-
-  const colors = lightTheme;
+  const passwordRef = useRef<TextInput>(null);
 
   const handleSignIn = async () => {
-    if (!signInForm.email || !signInForm.password) {
-      setError('Please enter email and password');
+    const address = email.trim();
+    const next = {
+      email: !address
+        ? 'Enter your email'
+        : !isEmail(address)
+        ? 'That doesn’t look like an email'
+        : undefined,
+      password: password ? undefined : 'Enter your password',
+    };
+    setErrors(next);
+    if (next.email || next.password) {
       return;
     }
     setLoading(true);
     try {
-      const response = await signInWithPassword({
-        email: signInForm.email,
-        password: signInForm.password,
-      });
+      const response = await signInWithPassword({email: address, password});
       if (response?.code === 'EMAIL_NOT_VERIFIED') {
-        Toast.show({type: 'info', text1: response.message});
         navigation.navigate('OTPVerification', {
           email: response.email,
           signupToken: response.signupToken,
         });
         return;
       }
-      if (!response.success) {
-        Toast.show({
-          type: 'error',
-          text1: 'Error',
-          text2: response.message,
+      if (!response?.success) {
+        setErrors({
+          password: response?.message || 'Could not sign you in. Try again.',
         });
-        return;
       }
     } catch (error) {
-      console.log(error);
+      setErrors({password: 'Could not sign you in. Try again.'});
     } finally {
       setLoading(false);
     }
   };
 
-  const handleGoogleSignIn = async () => {
+  const handleGoogle = async () => {
+    setGoogleError('');
+    setGoogleLoading(true);
     try {
-      setGoogleLoading(true);
       const {success, userInfo} = await googleSignIn();
-      if (success) {
-        const idToken = userInfo?.data?.idToken || '';
-        const response = await signInWithGoogle({idToken});
-        if (!response?.success || !response?.token) {
-          setError(response?.message || 'Failed to sign in with Google');
-        }
-      } else {
-        setError('Failed to sign in with Google');
+      if (!success) {
+        setGoogleError('Google sign-in was cancelled or failed.');
+        return;
+      }
+      const response = await signInWithGoogle({
+        idToken: userInfo?.data?.idToken || '',
+      });
+      if (!response?.success || !response?.token) {
+        setGoogleError(response?.message || 'Could not sign in with Google.');
       }
     } catch (error) {
-      console.log('Error signing in:', error);
-      setError(
+      setGoogleError(
         error instanceof Error
           ? error.message
-          : 'Failed to sign in with Google',
+          : 'Could not sign in with Google.',
       );
     } finally {
       setGoogleLoading(false);
     }
   };
 
-  const importedStyles = useMemo(
-    () =>
-      StyleSheet.create({
-        container: {
-          flex: 1,
-          backgroundColor: colors.background,
-        },
-        header: {
-          fontSize: 40,
-          marginBottom: 10,
-          ...commonStyles.textExtraBold,
-          color: colors.text,
-        },
-        subHeader: {
-          fontSize: 16,
-          color: colors.text,
-          marginBottom: 30,
-          ...commonStyles.textMedium,
-        },
-        scrollContainer: {padding: 24, justifyContent: 'center', flexGrow: 1},
-        googleIcon: {
-          marginRight: 10,
-          color: colors.buttonText,
-        },
-        dividerContainer: {
-          flexDirection: 'row',
-          alignItems: 'center',
-          marginVertical: 16,
-        },
-        divider: {flex: 1, height: 1},
-        or: {marginHorizontal: 12, color: colors.mutedText},
-        input: {
-          borderWidth: 1,
-          borderColor: colors.border,
-          backgroundColor: colors.inputBackground,
-          padding: 14,
-          borderRadius: 10,
-          marginBottom: 16,
-          color: colors.inputText,
-        },
-        passwordContainer: {
-          flexDirection: 'row',
-          borderWidth: 1,
-          borderColor: colors.border,
-          alignItems: 'center',
-          backgroundColor: colors.inputBackground,
-          paddingHorizontal: 14,
-          borderRadius: 10,
-          marginBottom: 20,
-        },
-        inputInner: {
-          flex: 1,
-          paddingVertical: 14,
-          color: colors.inputText,
-        },
-        terms: {
-          fontSize: 14,
-          color: colors.mutedText,
-          textAlign: 'left',
-          marginBottom: 10,
-          ...commonStyles.textMedium,
-        },
-        link: {
-          color: colors.mutedText,
-          fontWeight: 'bold',
-          ...commonStyles.textMedium,
-          fontSize: 14,
-        },
-        footer: {
-          textAlign: 'center',
-          color: colors.mutedText,
-          ...commonStyles.textMedium,
-          fontSize: 14,
-        },
-        error: {color: 'red', marginBottom: 10},
-        forgotPasswordBtn: {
-          alignSelf: 'flex-end',
-          marginBottom: 16,
-          marginTop: -6,
-        },
-        forgotPasswordText: {
-          color: colors.primary,
-          ...commonStyles.textMedium,
-          fontSize: 14,
-        },
-      }),
-    [],
-  );
-
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={importedStyles.container}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 60 : 0}>
-      <ScrollView
-        contentContainerStyle={importedStyles.scrollContainer}
-        keyboardShouldPersistTaps="handled">
-        <Text style={importedStyles.header}>Welcome Back</Text>
-        <Text style={importedStyles.subHeader}>Sign in to continue</Text>
-
-        <Button
-          title="Continue with Google"
-          onPress={handleGoogleSignIn}
-          loading={googleLoading}
-          icon={
-            <Icons.GoogleIcon
-              style={importedStyles.googleIcon}
-              width={24}
-              height={24}
-            />
-          }
-          variant="outline"
-          style={{marginBottom: 20}}
-        />
-
-        <View style={importedStyles.dividerContainer}>
-          <LinearGradient
-            start={{x: 0, y: 0}}
-            end={{x: 1, y: 0}}
-            colors={['transparent', colors.borderLight]}
-            style={importedStyles.divider}
-          />
-
-          <Text style={importedStyles.or}>or</Text>
-
-          <LinearGradient
-            start={{x: 0, y: 0}}
-            end={{x: 1, y: 0}}
-            colors={[colors.borderLight, 'transparent']}
-            style={importedStyles.divider}
-          />
-        </View>
-
-        <TextInput
-          placeholder="Email"
-          value={signInForm.email}
-          onChangeText={text => setSignInForm({...signInForm, email: text})}
-          style={importedStyles.input}
-          keyboardType="email-address"
-          autoCapitalize="none"
-          placeholderTextColor={colors.placeholder}
-        />
-
-        <View style={importedStyles.passwordContainer}>
-          <TextInput
-            placeholder="Password"
-            value={signInForm.password}
-            onChangeText={text =>
-              setSignInForm({...signInForm, password: text})
-            }
-            secureTextEntry={secureText}
-            style={importedStyles.inputInner}
-            placeholderTextColor={colors.placeholder}
-          />
-          <TouchableOpacity onPress={() => setSecureText(!secureText)}>
-            <Icon
-              name={secureText ? 'eye-off' : 'eye'}
-              size={20}
-              color={colors.placeholder}
-            />
-          </TouchableOpacity>
-        </View>
-
-        <TouchableOpacity
-          onPress={() => (authNavigation as any).navigate('ForgotPassword')}
-          style={importedStyles.forgotPasswordBtn}>
-          <Text style={importedStyles.forgotPasswordText}>
-            Forgot Password?
-          </Text>
-        </TouchableOpacity>
-        {error && <Text style={importedStyles.error}>{error}</Text>}
-
-        <Button
-          title="Sign In"
-          onPress={handleSignIn}
-          loading={loading}
-          style={{marginBottom: 20}}
-        />
-
-        <Text style={importedStyles.terms}>
-          By continuing, you agree to our{' '}
-          <Text style={importedStyles.link}>Terms of Service</Text> and{' '}
-          <Text style={importedStyles.link}>Privacy Policy</Text>
-        </Text>
-
-        <Text style={importedStyles.footer}>
-          Don't have an account?{' '}
-          <Text
-            style={importedStyles.link}
-            onPress={() => navigation.navigate('Signup')}>
-            Sign up
-          </Text>
-        </Text>
-      </ScrollView>
-    </KeyboardAvoidingView>
+    <AuthPage>
+      <View style={{height: 48, justifyContent: 'center'}}>
+        <Wordmark />
+      </View>
+      <View style={{height: 4}} />
+      <Heading title="Welcome back" sub="Sign in to see who owes whom." />
+      <View style={{height: 4}} />
+      <GoogleButton onPress={handleGoogle} loading={googleLoading} />
+      <FormError text={googleError} />
+      <OrLine label="or with email" />
+      <AuthField
+        label="Email"
+        value={email}
+        onChangeText={text => {
+          setEmail(text);
+          setErrors(e => ({...e, email: undefined}));
+        }}
+        error={errors.email}
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoComplete="email"
+        textContentType="emailAddress"
+        returnKeyType="next"
+        onSubmitEditing={() => passwordRef.current?.focus()}
+        submitBehavior="submit"
+      />
+      <AuthField
+        label="Password"
+        secret
+        inputRef={passwordRef}
+        value={password}
+        onChangeText={text => {
+          setPassword(text);
+          setErrors(e => ({...e, password: undefined}));
+        }}
+        error={errors.password}
+        autoCapitalize="none"
+        autoComplete="current-password"
+        textContentType="password"
+        returnKeyType="go"
+        onSubmitEditing={handleSignIn}
+      />
+      <TextButton
+        label="Forgot password?"
+        onPress={() => navigation.navigate('ForgotPassword')}
+        style={{alignSelf: 'flex-end', marginTop: -6}}
+      />
+      <View style={{flex: 1, minHeight: 8}} />
+      <Button label="Sign in" onPress={handleSignIn} loading={loading} />
+      <FootLink
+        text="New to Trakio?"
+        link="Create an account"
+        onPress={() => navigation.navigate('Signup')}
+      />
+    </AuthPage>
   );
 };
 
