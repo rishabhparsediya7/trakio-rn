@@ -1,6 +1,5 @@
 {
   "react-native": {
-    "messaging_android_notification_channel_id": "default",
-    "messaging_android_notification_color": "@color/ic_launcher_background"
+    "messaging_android_notification_channel_id": "default"
   }
 }
