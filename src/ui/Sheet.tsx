@@ -11,28 +11,47 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {
+  SafeAreaProvider,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 import {useTokens} from '../providers/ThemeContext';
 import {SnackOutlet} from './Snack';
 
-/** A bottom sheet over a dimmed screen. Tapping outside or Back closes it. */
-export const Sheet = ({
-  visible,
-  onClose,
-  children,
-  label,
-}: {
+type Props = {
   visible: boolean;
   onClose: () => void;
   children: React.ReactNode;
   label?: string;
-}) => {
+};
+
+/** A bottom sheet over a dimmed screen. Tapping outside or Back closes it. */
+export const Sheet = (props: Props) => (
+  // The sheet gets its own window that reaches under the navigation bar on
+  // every Android version, so its insets are measured in that window, not
+  // the screen behind it.
+  <Modal
+    visible={props.visible}
+    transparent
+    statusBarTranslucent
+    navigationBarTranslucent
+    animationType="fade"
+    onRequestClose={props.onClose}>
+    <SafeAreaProvider>
+      <SheetBody {...props} />
+    </SafeAreaProvider>
+  </Modal>
+);
+
+const SheetBody = ({visible, onClose, children, label}: Props) => {
   const t = useTokens();
   const insets = useSafeAreaInsets();
   const rise = useRef(new Animated.Value(0)).current;
   const {height} = useWindowDimensions();
-  // Android doesn't resize a modal for the keyboard (the app uses
-  // adjustNothing), so the sheet lifts itself above it.
+  const [area, setArea] = useState(0);
+  // The sheet's window isn't resized for the keyboard, so the sheet lifts
+  // itself above it. The height Android reports leaves out the navigation
+  // bar, which the sheet clears separately.
   const [keyboard, setKeyboard] = useState(0);
 
   useEffect(() => {
@@ -61,69 +80,65 @@ export const Sheet = ({
     }
   }, [visible, rise]);
 
+  const bottom = keyboard + insets.bottom;
+  const room = (area || height) - bottom - insets.top;
+
   return (
-    <Modal
-      visible={visible}
-      transparent
-      statusBarTranslucent
-      animationType="fade"
-      onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        style={{flex: 1}}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Pressable
-          accessibilityLabel="Close"
-          style={[StyleSheet.absoluteFill, {backgroundColor: t.scrim}]}
-          onPress={onClose}
-        />
-        <View
-          style={{flex: 1, justifyContent: 'flex-end'}}
-          pointerEvents="box-none">
-          <Animated.View
-            accessibilityViewIsModal
-            accessibilityLabel={label}
+    <KeyboardAvoidingView
+      style={{flex: 1}}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      onLayout={e => setArea(e.nativeEvent.layout.height)}>
+      <Pressable
+        accessibilityLabel="Close"
+        style={[StyleSheet.absoluteFill, {backgroundColor: t.scrim}]}
+        onPress={onClose}
+      />
+      <View
+        style={{flex: 1, justifyContent: 'flex-end'}}
+        pointerEvents="box-none">
+        <Animated.View
+          accessibilityViewIsModal
+          accessibilityLabel={label}
+          style={{
+            backgroundColor: t.surface,
+            borderTopLeftRadius: 36,
+            borderTopRightRadius: 36,
+            paddingHorizontal: 24,
+            paddingTop: 14,
+            paddingBottom: bottom + (keyboard ? 16 : 30),
+            gap: 18,
+            transform: [
+              {
+                translateY: rise.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [400, 0],
+                }),
+              },
+            ],
+          }}>
+          <View
             style={{
-              backgroundColor: t.surface,
-              borderTopLeftRadius: 36,
-              borderTopRightRadius: 36,
-              paddingHorizontal: 24,
-              paddingTop: 14,
-              paddingBottom: keyboard ? keyboard + 16 : 30 + insets.bottom,
-              gap: 18,
-              transform: [
-                {
-                  translateY: rise.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [400, 0],
-                  }),
-                },
-              ],
-            }}>
-            <View
-              style={{
-                alignSelf: 'center',
-                width: 44,
-                height: 5,
-                borderRadius: 3,
-                backgroundColor: t.line,
-              }}
-            />
-            {/* Scrolls only while the keyboard leaves too little room. The
-                same tree either way, so a focused field keeps its focus. */}
-            <ScrollView
-              scrollEnabled={keyboard > 0}
-              keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}
-              style={{maxHeight: height - keyboard - insets.top - 120}}
-              contentContainerStyle={{gap: 18}}>
-              {children}
-            </ScrollView>
-          </Animated.View>
-        </View>
-        <SnackOutlet
-          bottom={keyboard ? keyboard + 16 : Math.max(insets.bottom, 24) + 16}
-        />
-      </KeyboardAvoidingView>
-    </Modal>
+              alignSelf: 'center',
+              width: 44,
+              height: 5,
+              borderRadius: 3,
+              backgroundColor: t.line,
+            }}
+          />
+          {/* Scrolls when the content is taller than the room left, which
+              mostly happens while the keyboard is open. */}
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            style={{maxHeight: room - 120}}
+            contentContainerStyle={{gap: 18}}>
+            {children}
+          </ScrollView>
+        </Animated.View>
+      </View>
+      <SnackOutlet
+        bottom={keyboard ? bottom + 16 : Math.max(insets.bottom, 24) + 16}
+      />
+    </KeyboardAvoidingView>
   );
 };
