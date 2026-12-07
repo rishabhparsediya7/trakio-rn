@@ -1,34 +1,32 @@
 import 'react-native-gesture-handler';
 import {AppRegistry, Platform} from 'react-native';
 import messaging from '@react-native-firebase/messaging';
-import notifee, {AndroidImportance} from '@notifee/react-native';
+import notifee, {EventType} from '@notifee/react-native';
 import App from './App';
 import {name as appName} from './app.json';
+import {displayNotification} from './src/services/notificationService';
+import {openFromNotification} from './src/navigators/notificationRouting';
 
-// Handle background/quit notifications — explicitly display with Notifee
 if (Platform.OS === 'android') {
+  // In the background Android shows pushes that have a title and body by
+  // itself. Showing them here too made every push appear twice, so only
+  // data-only messages are drawn here.
   messaging().setBackgroundMessageHandler(async remoteMessage => {
-    console.log('📬 Background notification:', remoteMessage);
     const {notification, data} = remoteMessage;
-    if (notification) {
-      await notifee.createChannel({
-        id: 'default',
-        name: 'Default Notifications',
-        importance: AndroidImportance.HIGH,
-        sound: 'default',
-      });
-      await notifee.displayNotification({
-        title: notification.title || 'New Notification',
-        body: notification.body || '',
-        data: data,
-        android: {
-          channelId: 'default',
-          importance: AndroidImportance.HIGH,
-          smallIcon: 'ic_launcher',
-          pressAction: {id: 'default'},
-          sound: 'default',
-        },
-      });
+    if (notification || !data?.title) {
+      return;
+    }
+    await displayNotification(
+      String(data.title),
+      String(data.body ?? ''),
+      data,
+    );
+  });
+
+  // A tap on a notification the app drew, while the app is in the background.
+  notifee.onBackgroundEvent(async ({type, detail}) => {
+    if (type === EventType.PRESS) {
+      openFromNotification(detail.notification?.data);
     }
   });
 }

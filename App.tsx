@@ -17,6 +17,11 @@ import {darkTheme, lightTheme} from './src/providers/Theme';
 import {ThemeProvider, useTheme} from './src/providers/ThemeContext';
 import UserProvider from './src/providers/UserContext';
 import socket from './src/utils/socket';
+import {
+  flushPendingNotification,
+  navigationRef,
+} from './src/navigators/notificationRouting';
+import {listenForNotificationTaps} from './src/services/notificationService';
 import {SnackProvider} from './src/ui';
 
 declare const process: {
@@ -45,6 +50,15 @@ if (typeof global.Buffer === 'undefined') {
 
 const RootNavigator = () => {
   const {isAuthenticated} = useAuth();
+  // Swapping in the signed-in screens doesn't count as a navigation change,
+  // so a notification tapped while the app was starting is opened here.
+  useEffect(() => {
+    if (!isAuthenticated) {
+      return;
+    }
+    const timer = setTimeout(flushPendingNotification, 0);
+    return () => clearTimeout(timer);
+  }, [isAuthenticated]);
   return isAuthenticated ? <AuthorizeNavigation /> : <UnauthorizeNavigation />;
 };
 
@@ -80,7 +94,11 @@ const AppContent = ({fallbackUI}: {fallbackUI: any}) => {
             <AuthProvider>
               <UserProvider>
                 <SnackProvider>
-                  <NavigationContainer theme={navTheme as any}>
+                  <NavigationContainer
+                    ref={navigationRef}
+                    theme={navTheme as any}
+                    onReady={flushPendingNotification}
+                    onStateChange={flushPendingNotification}>
                     <RootNavigator />
                     <Toast />
                   </NavigationContainer>
@@ -104,6 +122,8 @@ const App = () => {
       </Text>
     </View>
   );
+  useEffect(() => listenForNotificationTaps(), []);
+
   useEffect(() => {
     async function init() {
       const userId = await AsyncStorage.getItem('userId');
