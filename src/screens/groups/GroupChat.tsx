@@ -81,9 +81,12 @@ const GroupChat = ({
       };
 
       socket.on('receive-group-message', handleNewMessage);
+      // Catch up after the socket was away (the app in the background).
+      socket.on('connect', fetchMessages);
 
       return () => {
         socket.off('receive-group-message', handleNewMessage);
+        socket.off('connect', fetchMessages);
       };
     }, [groupId]),
   );

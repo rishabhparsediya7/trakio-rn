@@ -129,15 +129,21 @@ const FriendChat = () => {
       return;
     }
     let live = true;
-    fetchAndDecryptChatHistory(id).then(res => {
-      if (!live) {
-        return;
-      }
-      setMessages(id, res.messages);
-      setMessagesMore(res.hasMore);
-    });
+    const load = () =>
+      fetchAndDecryptChatHistory(id).then(res => {
+        if (!live) {
+          return;
+        }
+        setMessages(id, res.messages);
+        setMessagesMore(res.hasMore);
+      });
+    load();
+    // The socket drops while the app is in the background; catch up on
+    // anything sent meanwhile when it comes back.
+    socket.on('connect', load);
     return () => {
       live = false;
+      socket.off('connect', load);
     };
   }, [id, canMessage, setMessages]);
 

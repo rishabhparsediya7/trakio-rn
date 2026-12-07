@@ -24,6 +24,10 @@
       <meta-data
         android:name="com.google.android.gms.auth.api.signin.v2.API_KEY"
         android:value="@string/default_web_client_id" />
+      <!-- Icon for pushes Android shows itself while the app is in the background. -->
+      <meta-data
+        android:name="com.google.firebase.messaging.default_notification_icon"
+        android:resource="@drawable/ic_stat_trakio" />
 
       <activity
         android:name=".MainActivity"

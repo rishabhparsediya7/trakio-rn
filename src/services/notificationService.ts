@@ -1,7 +1,8 @@
 import messaging from '@react-native-firebase/messaging';
-import notifee, {AndroidImportance} from '@notifee/react-native';
+import notifee, {AndroidImportance, EventType} from '@notifee/react-native';
 import {Platform, PermissionsAndroid} from 'react-native';
 import api from './api';
+import {openFromNotification} from '../navigators/notificationRouting';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 /**
@@ -33,11 +34,41 @@ export async function displayNotification(
     android: {
       channelId: 'default',
       importance: AndroidImportance.HIGH,
-      smallIcon: 'ic_launcher',
+      // A one-colour icon: the full launcher icon shows as a blank circle.
+      smallIcon: 'ic_stat_trakio',
+      color: '#2438E0',
       pressAction: {id: 'default'},
       sound: 'default',
     },
   });
+}
+
+/**
+ * Opens the right screen when someone taps a notification: ones Android
+ * showed while the app was in the background, and ones the app showed itself.
+ */
+export function listenForNotificationTaps(): () => void {
+  if (Platform.OS !== 'android') {
+    return () => {};
+  }
+  messaging()
+    .getInitialNotification()
+    .then(m => m && openFromNotification(m.data));
+  notifee
+    .getInitialNotification()
+    .then(n => n && openFromNotification(n.notification.data));
+  const offOpened = messaging().onNotificationOpenedApp(m =>
+    openFromNotification(m.data),
+  );
+  const offPress = notifee.onForegroundEvent(({type, detail}) => {
+    if (type === EventType.PRESS) {
+      openFromNotification(detail.notification?.data);
+    }
+  });
+  return () => {
+    offOpened();
+    offPress();
+  };
 }
 
 /**
