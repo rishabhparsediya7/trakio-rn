@@ -18,7 +18,7 @@ import {
   setupForegroundHandler,
 } from '../services/notificationService';
 import socket from '../utils/socket';
-import {Platform} from 'react-native';
+import {AppState, Platform} from 'react-native';
 
 if (Platform.OS === 'android') {
   GoogleSignin.configure({
@@ -308,6 +308,23 @@ export default function AuthProvider({children}: PropsWithChildren) {
       }
     };
   }, [isAuthenticated, user.userId]);
+
+  // A backgrounded app keeps its socket for a minute or two, and the server
+  // only pushes chat messages to people with no socket. Leave while away so
+  // those messages push, and come back when the app does.
+  useEffect(() => {
+    if (!isAuthenticated) {
+      return;
+    }
+    const sub = AppState.addEventListener('change', state => {
+      if (state === 'background' && socket.connected) {
+        socket.disconnect();
+      } else if (state === 'active' && !socket.connected) {
+        socket.connect();
+      }
+    });
+    return () => sub.remove();
+  }, [isAuthenticated]);
 
   const getUser = useCallback(async () => {
     setLoading(true);
