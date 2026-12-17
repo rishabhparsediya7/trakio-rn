@@ -24,6 +24,8 @@ import {
   Screen,
   Segmented,
   SettingRow,
+  Sheet,
+  SlideToConfirm,
   T,
   Tap,
   rupees,
@@ -40,6 +42,8 @@ const Profile = () => {
   const [name, setName] = useState(user.name ?? '');
   const [notify, setNotify] = useState(true);
   const [askOut, setAskOut] = useState(false);
+  const [askDelete, setAskDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const me = useLoad(() => peopleApi.me());
   const money = useLoad(() => moneyApi.summary());
@@ -100,6 +104,23 @@ const Profile = () => {
     } else {
       await AsyncStorage.setItem('notificationsOff', 'true');
       unregisterNotifications(user.userId);
+    }
+  };
+
+  const deleteAccount = async () => {
+    if (deleting) {
+      return;
+    }
+    setDeleting(true);
+    try {
+      // Stop pushes to this phone while the session still works.
+      await unregisterNotifications(user.userId);
+      await peopleApi.deleteAccount();
+      setAskDelete(false);
+      await signOut();
+    } catch (e) {
+      setDeleting(false);
+      say(errorText(e, 'Could not delete your account'));
     }
   };
 
@@ -266,6 +287,35 @@ const Profile = () => {
           onPress={() => setAskOut(true)}
         />
       )}
+
+      <Tap
+        onPress={() => setAskDelete(true)}
+        accessibilityLabel="Delete account"
+        style={{alignSelf: 'center', padding: 12}}>
+        <T v="label" color={t.owe}>
+          Delete account
+        </T>
+      </Tap>
+
+      <Sheet
+        visible={askDelete}
+        onClose={() => !deleting && setAskDelete(false)}
+        label="Delete account">
+        <T v="title">Delete your account?</T>
+        <T v="body" color={t.muted}>
+          Your name, email, phone, photo, personal expenses, budgets and friends
+          are deleted for good. This can't be undone.
+        </T>
+        <T v="body" color={t.muted}>
+          Splits and payments you share with others stay, shown as "Deleted
+          user", so their balances still add up. Settle up first if you can.
+        </T>
+        <SlideToConfirm
+          label={deleting ? 'Deleting…' : 'Slide to delete'}
+          accessibilityLabel="Delete my account for good"
+          onConfirm={deleteAccount}
+        />
+      </Sheet>
     </Screen>
   );
 };
