@@ -1,11 +1,11 @@
 import {RouteProp, useRoute} from '@react-navigation/native';
 import React, {useState} from 'react';
-import {Alert, View} from 'react-native';
+import {View} from 'react-native';
 import {errorText, useLoad} from '../../hooks/useLoad';
 import {AuthorizeNavigationStackList} from '../../navigators/authorizeStack';
 import {useAuthorizeNavigation} from '../../navigators/navigators';
 import {useTokens} from '../../providers/ThemeContext';
-import moneyApi, {Spend} from '../../services/moneyApi';
+import moneyApi from '../../services/moneyApi';
 import {
   Button,
   Card,
@@ -112,24 +112,6 @@ const Money = () => {
       say(errorText(e, 'Could not save'));
     }
   };
-
-  const removeSpend = (item: Spend) =>
-    Alert.alert(`Delete ${item.description ?? 'this expense'}?`, undefined, [
-      {text: 'Keep', style: 'cancel'},
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await moneyApi.remove(item.id);
-            summary.reload();
-            spends.reload();
-          } catch (e) {
-            say(errorText(e, 'Could not delete it'));
-          }
-        },
-      },
-    ]);
 
   const exportPdf = async () => {
     setExporting(true);
@@ -392,10 +374,9 @@ const Money = () => {
               <Tap
                 key={`${x.kind}-${x.id}`}
                 scaleTo={0.98}
-                onLongPress={() => x.kind === 'personal' && removeSpend(x)}
                 onPress={() =>
                   x.kind === 'personal'
-                    ? removeSpend(x)
+                    ? nav.navigate('EditExpense', {spend: x})
                     : nav.navigate('ExpenseDetail', {splitId: x.id})
                 }
                 style={{

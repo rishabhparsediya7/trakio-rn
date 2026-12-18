@@ -56,9 +56,9 @@ const TICK = cookiePath(8, 4);
 /** Splits that open the new-split screen half filled in. */
 const IDEAS: {label: string; kind: IconName}[] = [
   {label: 'Dinner', kind: 'food'},
-  {label: 'Cab', kind: 'travel'},
+  {label: 'Cab', kind: 'transport'},
   {label: 'Movie', kind: 'fun'},
-  {label: 'Groceries', kind: 'shopping'},
+  {label: 'Groceries', kind: 'groceries'},
 ];
 
 type Item = {at: number; entry?: Entry; message?: Message};

@@ -84,6 +84,8 @@ const SnackBar = ({
       style={{position: 'absolute', left: 14, right: 14, bottom}}>
       <Animated.View
         accessibilityLiveRegion="polite"
+        // Without an Undo there is nothing to press, so taps go through.
+        pointerEvents={snack.undo ? 'auto' : 'none'}
         style={{
           minHeight: 60,
           paddingLeft: 20,

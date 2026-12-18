@@ -38,6 +38,24 @@ export interface Option {
   name: string;
 }
 
+export interface NewSpend {
+  amount: number;
+  description: string;
+  /** Left out, the server works one out from the description. */
+  category?: number | null;
+  /** True when the person chose the category, so it is remembered. */
+  categoryPicked?: boolean;
+  expenseDate?: string;
+  paymentMethod?: number | null;
+}
+
+export interface Draft {
+  description: string;
+  amount: number;
+  expenseDate: string;
+  category: number | null;
+}
+
 const moneyApi = {
   summary: async (month?: number, year?: number) =>
     (await api.get('/api/expense/summary', {params: {month, year}})).data
@@ -58,13 +76,19 @@ const moneyApi = {
       count: number;
     },
 
-  add: (expense: {
-    amount: number;
-    description: string;
-    category?: number | null;
-    expenseDate?: string;
-    paymentMethod?: number | null;
-  }) => api.post('/api/expense/add', {expenses: [expense]}),
+  add: (...expenses: NewSpend[]) => api.post('/api/expense/add', {expenses}),
+
+  update: (id: string, changes: Partial<NewSpend>) =>
+    api.put(`/api/expense/${id}`, changes),
+
+  /** What a note is probably about, or null when it isn't clear. */
+  guessCategory: async (note: string) =>
+    (await api.post('/api/expense/guess-category', {note})).data.data
+      .categoryId as number | null,
+
+  /** Reads "swiggy 320 yesterday, petrol 500" into expenses to check. */
+  parseText: async (rawText: string) =>
+    (await api.post('/api/expense/parse-text', {rawText})).data.data as Draft[],
 
   remove: (id: string) => api.delete(`/api/expense/${id}`),
 

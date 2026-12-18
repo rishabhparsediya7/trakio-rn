@@ -178,7 +178,7 @@ const PAGE = 30;
 const IDEAS: [string, IconName, string][] = [
   ['Hotel or stay', 'travel', 'split equally'],
   ['Dinners', 'food', 'whoever paid'],
-  ['Cabs and tickets', 'bills', 'by shares'],
+  ['Cabs and tickets', 'transport', 'by shares'],
 ];
 
 /** A group: where you stand, its people, and its expenses, balances and totals. */
