@@ -115,7 +115,6 @@ const EditExpense = () => {
             value={amount}
             onChangeText={text => setAmount(cleanAmount(text))}
             maxLength={10}
-            selectTextOnFocus
             style={[
               font.display,
               {
