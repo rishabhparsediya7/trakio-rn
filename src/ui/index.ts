@@ -1,3 +1,4 @@
+export * from './Confetti';
 export * from './controls';
 export * from './Cookie';
 export * from './format';
