@@ -12,6 +12,8 @@ export interface SplitInput {
   description: string;
   totalAmount: number;
   category?: number;
+  /** True when the person chose the category, so it is remembered. */
+  categoryPicked?: boolean;
   expenseDate?: string;
   paidBy: string;
   groupId?: string;
