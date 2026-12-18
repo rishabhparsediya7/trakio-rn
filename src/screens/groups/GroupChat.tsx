@@ -18,6 +18,7 @@ import {useTheme} from '../../providers/ThemeContext';
 import {useAuth} from '../../providers/AuthProvider';
 import {toDate} from '../../ui/format';
 import groupApi, {GroupMessage} from '../../services/groupApi';
+import {useViewingChat} from '../../hooks/useViewingChat';
 import socket from '../../utils/socket';
 import {
   useRoute,
@@ -43,6 +44,7 @@ const GroupChat = ({
   const {user: authUser} = useAuth();
 
   const groupId = propsGroupId || route.params?.groupId;
+  useViewingChat(groupId ? `group:${groupId}` : null);
   const groupName = propsGroupName || route.params?.groupName || 'Group Chat';
 
   const [messages, setMessages] = useState<GroupMessage[]>([]);
