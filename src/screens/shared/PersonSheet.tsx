@@ -45,6 +45,7 @@ export const PersonSheet = ({
   inChat,
   onClose,
   onChanged,
+  onEven,
 }: {
   person: SheetPerson | null;
   groupId?: string;
@@ -52,6 +53,8 @@ export const PersonSheet = ({
   inChat?: boolean;
   onClose: () => void;
   onChanged: () => void;
+  /** Everything between the two of you was just settled. */
+  onEven?: (id: string) => void;
 }) => {
   const t = useTokens();
   const say = useSnack();
@@ -87,10 +90,13 @@ export const PersonSheet = ({
       });
       onClose();
       onChanged();
+      if (!groupId) {
+        onEven?.(person.id);
+      }
       say(
-        parts.length > 1 || !parts[0]?.groupName
-          ? `Even with ${name}`
-          : `Settled in ${parts[0].groupName}`,
+        groupId && parts[0]?.groupName
+          ? `Settled in ${parts[0].groupName}`
+          : `Even with ${name}`,
         async () => {
           try {
             await splitApi.undoSettle(batchId);
