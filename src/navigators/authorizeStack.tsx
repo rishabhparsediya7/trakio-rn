@@ -12,6 +12,7 @@ import Group from '../screens/groups/Group';
 import GroupSettings from '../screens/groups/GroupSettings';
 import EditExpense from '../screens/money/EditExpense';
 import Money from '../screens/money/Money';
+import MoneyCategory from '../screens/money/MoneyCategory';
 import Profile from '../screens/profile/Profile';
 import ExpenseDetail from '../screens/split/ExpenseDetail';
 import SplitFlow from '../screens/split/SplitFlow';
@@ -40,6 +41,8 @@ export type AuthorizeNavigationStackList = {
   ExpenseDetail: {splitId: string} | {payment: Entry};
   Profile: undefined;
   Money: {tab?: 'over' | 'list' | 'report'} | undefined;
+  /** One category in My money; also where a budget reminder leads. */
+  MoneyCategory: {categoryId: number};
   /** A personal expense, from the list in My money. */
   EditExpense: {spend: Spend};
   /** Everything with one person: splits, payments and messages, as a chat. */
@@ -94,6 +97,7 @@ const AuthorizeNavigation = () => {
           component={Money}
           options={{animation: 'slide_from_bottom'}}
         />
+        <Stack.Screen name="MoneyCategory" component={MoneyCategory} />
         <Stack.Screen
           name="EditExpense"
           component={EditExpense}

@@ -263,9 +263,11 @@ export function Segmented<K extends string>({
   );
 }
 
-/** On/off switch drawn like the prototype's. */
-export const Toggle = ({on}: {on: boolean}) => {
+/** On/off switch drawn like the prototype's. `money` is for My money. */
+export const Toggle = ({on, money}: {on: boolean; money?: boolean}) => {
   const t = useTokens();
+  // Sits on a grey panel in My money, so the off state needs its own grey.
+  const [fill, ink] = money ? [t.money, t.onMoney] : [t.brand, t.onBrand];
   return (
     <View
       style={{
@@ -273,7 +275,7 @@ export const Toggle = ({on}: {on: boolean}) => {
         height: 32,
         padding: 4,
         borderRadius: 16,
-        backgroundColor: on ? t.brand : t.surface2,
+        backgroundColor: on ? fill : money ? t.line : t.surface2,
         alignItems: on ? 'flex-end' : 'flex-start',
       }}>
       <View
@@ -281,7 +283,7 @@ export const Toggle = ({on}: {on: boolean}) => {
           width: 24,
           height: 24,
           borderRadius: 12,
-          backgroundColor: on ? t.onBrand : t.muted,
+          backgroundColor: on ? ink : t.muted,
         }}
       />
     </View>
@@ -296,11 +298,13 @@ export const SettingRow = ({
   toggle,
   tone,
   first = true,
+  money,
 }: {
   title: string;
   hint?: string;
   onPress?: () => void;
   toggle?: boolean;
+  money?: boolean;
   tone?: string;
   first?: boolean;
 }) => {
@@ -334,7 +338,7 @@ export const SettingRow = ({
       {toggle === undefined ? (
         <Icon name="chevron" size={20} color={t.muted} />
       ) : (
-        <Toggle on={toggle} />
+        <Toggle on={toggle} money={money} />
       )}
     </Tap>
   );

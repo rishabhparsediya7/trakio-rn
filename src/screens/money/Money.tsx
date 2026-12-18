@@ -12,7 +12,6 @@ import {
   Empty,
   Field,
   Icon,
-  categoryIcon,
   Header,
   Loading,
   Screen,
@@ -23,58 +22,12 @@ import {
   Tap,
   monthName,
   rupees,
-  shortDate,
   useSnack,
 } from '../../ui';
+import {CategoryRow, SpendRow, asMoney, digits} from './parts';
 import {generateAndShareExpenseReport} from '../../utils/fileUtil';
 
 type Tab = 'over' | 'list' | 'report';
-
-/** A box in the category grid. */
-const Box = ({
-  name,
-  amount,
-  grow,
-  big,
-}: {
-  name: string;
-  amount: number;
-  grow: number;
-  big?: boolean;
-}) => {
-  const t = useTokens();
-  return (
-    <View
-      style={{
-        flex: grow,
-        minHeight: big ? 84 : 46,
-        borderRadius: big ? 28 : 20,
-        backgroundColor: t.moneyC,
-        paddingHorizontal: 16,
-        paddingVertical: big ? 16 : 0,
-        justifyContent: big ? 'space-between' : 'center',
-        flexDirection: big ? 'column' : 'row',
-        alignItems: big ? 'stretch' : 'center',
-      }}>
-      <T
-        v="bodySemi"
-        color={t.onMoneyC}
-        numberOfLines={big ? 2 : 1}
-        style={big ? undefined : {flex: 1}}>
-        {name}
-      </T>
-      {/* An amount never breaks across lines; in a narrow tile it shrinks. */}
-      <T
-        v={big ? 'title' : 'bodyBold'}
-        color={t.onMoneyC}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.7}>
-        {rupees(amount)}
-      </T>
-    </View>
-  );
-};
 
 /** Your own money: this month's plan, spending, categories and reports. */
 const Money = () => {
@@ -86,6 +39,7 @@ const Money = () => {
   const [planning, setPlanning] = useState(false);
   const [budget, setBudget] = useState('');
   const [income, setIncome] = useState('');
+  const [reminders, setReminders] = useState(true);
   const [exporting, setExporting] = useState(false);
 
   const summary = useLoad(() => moneyApi.summary());
@@ -97,6 +51,7 @@ const Money = () => {
   const openPlan = () => {
     setBudget(s?.budget ? String(s.budget) : '');
     setIncome(s?.income ? String(s.income) : '');
+    setReminders(s?.reminders ?? true);
     setPlanning(true);
   };
 
@@ -105,6 +60,7 @@ const Money = () => {
       await moneyApi.setPlan({
         budget: budget ? Number(budget) : null,
         income: income ? Number(income) : 0,
+        reminders,
       });
       setPlanning(false);
       summary.reload();
@@ -135,17 +91,12 @@ const Money = () => {
 
   const hasBudget = s.budget !== null;
   const left = s.left ?? 0;
-  const cats = s.byCategory
-    .filter(c => c.amount > 0)
-    .sort((a, b) => b.amount - a.amount);
-  const [a, c, f, e] = cats;
-  // Columns follow the amounts, but neither gets narrower than 40% of the
-  // row, so names and amounts still fit next to one big category.
-  const leftWeight = (a?.amount ?? 0) + (e?.amount ?? 0);
-  const rightWeight = (c?.amount ?? 0) + (f?.amount ?? 0);
-  const leftShare = c
-    ? Math.min(0.6, Math.max(0.4, leftWeight / (leftWeight + rightWeight)))
-    : 1;
+  const over = hasBudget && left < 0;
+  // The biggest first, then the ones with a limit, then the usual order.
+  const cats = [...s.byCategory].sort(
+    (a, b) =>
+      b.amount - a.amount || Number(b.limit ?? 0) - Number(a.limit ?? 0),
+  );
 
   return (
     <Screen
@@ -172,11 +123,42 @@ const Money = () => {
           backgroundColor: t.money,
           gap: 16,
         }}>
-        <View>
-          <T v="body" color={t.onMoney}>
-            {hasBudget ? `Left for ${month}` : `Spent in ${month}`}
-          </T>
-          <T v="hero" color={t.onMoney}>
+        <View style={{gap: 2}}>
+          <View
+            style={{
+              minHeight: 44,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}>
+            <T v="body" color={t.onMoney}>
+              {over
+                ? `Over budget in ${month}`
+                : hasBudget
+                ? `Left for ${month}`
+                : `Spent in ${month}`}
+            </T>
+            {hasBudget ? (
+              <Tap
+                onPress={openPlan}
+                accessibilityLabel={`Budget ${rupees(s.budget!)}. Change`}
+                style={{
+                  height: 44,
+                  paddingHorizontal: 14,
+                  borderRadius: 18,
+                  backgroundColor: t.moneyC,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 8,
+                }}>
+                <Icon name="edit" size={18} color={t.onMoneyC} />
+                <T v="labelSemi" color={t.onMoneyC}>
+                  {rupees(s.budget!)}
+                </T>
+              </Tap>
+            ) : null}
+          </View>
+          <T v="hero" color={t.onMoney} numberOfLines={1} adjustsFontSizeToFit>
             {rupees(hasBudget ? left : s.spent)}
           </T>
         </View>
@@ -217,10 +199,10 @@ const Money = () => {
               }}
             />
           ) : null}
-          {hasBudget ? (
+          {hasBudget && left > 0 ? (
             <View
               style={{
-                flex: Math.max(1, left),
+                flex: left,
                 borderRadius: 8,
                 borderWidth: 2,
                 borderColor: t.moneyC,
@@ -274,131 +256,51 @@ const Money = () => {
         </View>
       </View>
 
-      <Card>
-        <SettingRow
-          title={hasBudget ? `Budget ${rupees(s.budget!)}` : 'Set a budget'}
-          hint={
-            s.income
-              ? `Income ${rupees(s.income)}, saved ${rupees(s.saved)} so far`
-              : 'Add your income to see what you save'
-          }
-          onPress={openPlan}
-        />
-      </Card>
-
       <Segmented<Tab>
         value={tab}
         onChange={setTab}
         fill={t.money}
         ink={t.onMoney}
         options={[
-          {key: 'over', label: 'Overview'},
+          {key: 'over', label: 'Categories'},
           {key: 'list', label: 'Expenses'},
           {key: 'report', label: 'Reports'},
         ]}
       />
 
       {tab === 'over' ? (
-        cats.length ? (
-          <View style={{flexDirection: 'row', gap: 8, height: 270}}>
-            <View style={{flex: leftShare, gap: 8}}>
-              {a ? (
-                <Box name={a.name} amount={a.amount} grow={a.amount} big />
-              ) : null}
-              {e ? (
-                <Box name={e.name} amount={e.amount} grow={e.amount} />
-              ) : null}
-            </View>
-            {c ? (
-              <View style={{flex: 1 - leftShare, gap: 8}}>
-                <Box name={c.name} amount={c.amount} grow={c.amount} big />
-                {f ? (
-                  <Box name={f.name} amount={f.amount} grow={f.amount} big />
-                ) : null}
-              </View>
-            ) : null}
-          </View>
-        ) : (
-          <View style={{gap: 10}}>
-            <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 8}}>
-              {s.byCategory.slice(0, 4).map(c0 => (
-                <View
-                  key={c0.categoryId}
-                  style={{
-                    width: '48.5%',
-                    height: 104,
-                    padding: 16,
-                    borderRadius: 28,
-                    borderWidth: 2,
-                    borderStyle: 'dashed',
-                    borderColor: t.moneyC,
-                    justifyContent: 'space-between',
-                  }}>
-                  <Icon
-                    name={categoryIcon(c0.name)}
-                    color={t.muted}
-                    size={22}
-                  />
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      justifyContent: 'space-between',
-                    }}>
-                    <T
-                      v="bodySemi"
-                      color={t.muted}
-                      numberOfLines={1}
-                      style={{flex: 1}}>
-                      {c0.name}
-                    </T>
-                    <T v="bodySemi" color={t.muted}>
-                      ₹0
-                    </T>
-                  </View>
-                </View>
-              ))}
-            </View>
-            <T v="label" color={t.muted} style={{textAlign: 'center'}}>
-              Add what you spend on yourself, or split a bill. Your share counts
-              here too.
-            </T>
-          </View>
-        )
+        <Card>
+          {cats.map((category, i) => (
+            <CategoryRow
+              key={category.categoryId}
+              category={category}
+              first={!i}
+              onPress={() =>
+                nav.navigate('MoneyCategory', {
+                  categoryId: category.categoryId,
+                })
+              }
+            />
+          ))}
+        </Card>
       ) : null}
 
       {tab === 'list' ? (
         <>
-          <Card style={{paddingHorizontal: 20}}>
+          <Card>
             {!spends.data ? <Loading /> : null}
             {spends.data?.expenses.map((x, i) => (
-              <Tap
+              <SpendRow
                 key={`${x.kind}-${x.id}`}
-                scaleTo={0.98}
+                spend={x}
+                first={!i}
+                withCategory
                 onPress={() =>
                   x.kind === 'personal'
                     ? nav.navigate('EditExpense', {spend: x})
                     : nav.navigate('ExpenseDetail', {splitId: x.id})
                 }
-                style={{
-                  height: 64,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  borderTopWidth: i ? 1 : 0,
-                  borderTopColor: t.line,
-                }}>
-                <View style={{flex: 1, minWidth: 0}}>
-                  <T v="bodySemi" numberOfLines={1}>
-                    {x.description || x.category || 'Expense'}
-                  </T>
-                  <T v="label" color={t.muted} numberOfLines={1}>
-                    {x.kind === 'split'
-                      ? `Your share${x.groupName ? `, ${x.groupName}` : ''}`
-                      : x.category ?? 'Uncategorised'}{' '}
-                    · {shortDate(x.expenseDate)}
-                  </T>
-                </View>
-                <T v="bodyBold">{rupees(Number(x.amount))}</T>
-              </Tap>
+              />
             ))}
             {spends.data && spends.data.expenses.length === 0 ? (
               <Empty title="No expenses this month" />
@@ -429,7 +331,12 @@ const Money = () => {
             <T v="body" color={t.muted}>
               {rupees(s.spent)} spent
               {hasBudget ? ` of ${rupees(s.budget!)}` : ''}
-              {s.income ? `, from ${rupees(s.income)} income` : ''}.
+              {!s.income
+                ? ''
+                : s.saved >= 0
+                ? `. ${rupees(s.saved)} saved from ${rupees(s.income)} income`
+                : `, ${rupees(s.saved)} more than your income`}
+              .
             </T>
           </View>
           <View style={{gap: 8}}>
@@ -454,25 +361,43 @@ const Money = () => {
         visible={planning}
         onClose={() => setPlanning(false)}
         label="Budget and income">
-        <T v="h2">{month}</T>
+        <T v="h2">Budget and income</T>
         <View style={{gap: 8}}>
           <T v="labelSemi" color={t.muted}>
-            Budget
+            Budget each month
           </T>
           <Field
+            accessibilityLabel="Budget each month"
             placeholder="How much you plan to spend"
             keyboardType="decimal-pad"
-            value={budget}
-            onChangeText={x => setBudget(x.replace(/[^\d.]/g, ''))}
+            maxLength={11}
+            value={asMoney(budget)}
+            onChangeText={x => setBudget(digits(x))}
           />
           <T v="labelSemi" color={t.muted}>
-            Income
+            Income each month
           </T>
           <Field
-            placeholder="What comes in this month"
+            accessibilityLabel="Income each month"
+            placeholder="To see what you save"
             keyboardType="decimal-pad"
-            value={income}
-            onChangeText={x => setIncome(x.replace(/[^\d.]/g, ''))}
+            maxLength={11}
+            value={asMoney(income)}
+            onChangeText={x => setIncome(digits(x))}
+          />
+        </View>
+        <View
+          style={{
+            borderRadius: 24,
+            backgroundColor: t.surface2,
+            overflow: 'hidden',
+          }}>
+          <SettingRow
+            title="Budget reminders"
+            hint="At 80% and when a limit runs out"
+            toggle={reminders}
+            money
+            onPress={() => setReminders(on => !on)}
           />
         </View>
         <Button label="Save" tone="money" onPress={savePlan} />

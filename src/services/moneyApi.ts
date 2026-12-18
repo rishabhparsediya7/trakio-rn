@@ -12,6 +12,19 @@ export interface Spend {
   expenseDate: string;
 }
 
+export interface CategorySpend {
+  /** 0 is for expenses without a category. */
+  categoryId: number;
+  name: string;
+  personal: number;
+  splitShare: number;
+  amount: number;
+  percentage: number;
+  /** Planned for each month, or null without a limit. */
+  limit: number | null;
+  lastMonth: number;
+}
+
 export interface MoneySummary {
   month: number;
   year: number;
@@ -22,14 +35,9 @@ export interface MoneySummary {
   spent: number;
   left: number | null;
   saved: number;
-  byCategory: {
-    categoryId: number;
-    name: string;
-    personal: number;
-    splitShare: number;
-    amount: number;
-    percentage: number;
-  }[];
+  /** Whether a push is sent at 80% of a limit and when it runs out. */
+  reminders: boolean;
+  byCategory: CategorySpend[];
   recent: Spend[];
 }
 
@@ -92,8 +100,15 @@ const moneyApi = {
 
   remove: (id: string) => api.delete(`/api/expense/${id}`),
 
-  setPlan: (plan: {income?: number | null; budget?: number | null}) =>
-    api.put('/api/expense/plan', plan),
+  setPlan: (plan: {
+    income?: number | null;
+    budget?: number | null;
+    reminders?: boolean;
+  }) => api.put('/api/expense/plan', plan),
+
+  /** A monthly limit for one category; null removes it. */
+  setLimit: (categoryId: number, amount: number | null) =>
+    api.put(`/api/expense/limits/${categoryId}`, {amount}),
 
   options: async () =>
     (await api.get('/api/expense/options')).data.data as {

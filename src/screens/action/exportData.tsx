@@ -24,7 +24,11 @@ import {generateAndShareExpenseReport} from '../../utils/fileUtil';
 type Range = 'week' | 'month' | 'year' | 'custom';
 type Source = 'all' | 'personal' | 'split';
 
-const day = (d: Date) => d.toISOString().slice(0, 10);
+/** The day on the phone's calendar; toISOString would give the UTC one. */
+const day = (d: Date) =>
+  [d.getFullYear(), d.getMonth() + 1, d.getDate()]
+    .map(n => String(n).padStart(2, '0'))
+    .join('-');
 
 /** A PDF of your spending for a period, optionally one category or kind. */
 const ExportData = () => {
