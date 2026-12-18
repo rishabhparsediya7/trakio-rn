@@ -9,7 +9,7 @@ import {useAuth} from '../../providers/AuthProvider';
 import {useTokens} from '../../providers/ThemeContext';
 import friendsApi from '../../services/friendsApi';
 import groupApi, {GroupListItem} from '../../services/groupApi';
-import moneyApi, {Option} from '../../services/moneyApi';
+import moneyApi from '../../services/moneyApi';
 import splitApi, {SplitType} from '../../services/splitApi';
 import {font, type} from '../../theme/type';
 import {
@@ -25,13 +25,13 @@ import {
   SectionLabel,
   T,
   Tap,
-  categoryIcon,
   firstName,
   rupees,
   shortDate,
   toDate,
   useSnack,
 } from '../../ui';
+import {CategoryButton, useCategory} from '../shared/Category';
 import {PeoplePicker, PickPerson} from './PeoplePicker';
 import {
   HOW_NAME,
@@ -52,9 +52,6 @@ const METHODS: {key: Method; label: string}[] = [
   {key: 'shares', label: 'Shares'},
   {key: 'adjust', label: 'Extras'},
 ];
-
-/** "Food & Dining" reads as "Food" on a small button. */
-const shortCat = (name: string) => name.split(/[ &]/)[0] || name;
 
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del'];
 
@@ -98,8 +95,7 @@ const SplitFlow = () => {
   const [step, setStep] = useState<Step>('entry');
   const [amt, setAmt] = useState('');
   const [note, setNote] = useState(params.note ?? '');
-  const [cats, setCats] = useState<Option[]>([]);
-  const [cat, setCat] = useState<number | null>(null);
+  const category = useCategory(note, params.kind);
   const [when, setWhen] = useState<When>('today');
   const [picked, setPicked] = useState(new Date());
   const [picking, setPicking] = useState(false);
@@ -110,22 +106,6 @@ const SplitFlow = () => {
   const [included, setIncluded] = useState<Record<string, boolean>>({});
   const [values, setValues] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-
-  // Categories come from the server so the ids always match.
-  const kind = params.kind;
-  useEffect(() => {
-    moneyApi
-      .options()
-      .then(o => {
-        setCats(o.categories);
-        // A split started from an idea comes with its kind of category.
-        const fit = kind
-          ? o.categories.find(c => categoryIcon(c.name) === kind)
-          : undefined;
-        setCat(c => c ?? fit?.id ?? o.categories[0]?.id ?? null);
-      })
-      .catch(() => {});
-  }, [kind]);
 
   // Start from a group, from people, or from the split being edited.
   useEffect(() => {
@@ -159,7 +139,7 @@ const SplitFlow = () => {
           const s = res.data.data;
           setAmt(String(s.totalAmount));
           setNote(s.description);
-          setCat(s.categoryId ?? null);
+          category.keep(s.categoryId);
           setWhen('pick');
           setPicked(toDate(s.expenseDate));
           setPayer(s.paidBy);
@@ -259,7 +239,6 @@ const SplitFlow = () => {
   const delta = whoPaid === me ? total - mine : -mine;
   const anyoneElse = ids.some(id => id !== whoPaid && (c.shares[id] ?? 0) > 0);
   const ok = total > 0 && c.adds && anyoneElse;
-  const catName = cats.find(x => x.id === cat)?.name ?? 'Other';
 
   const result = personal
     ? total > 0
@@ -311,9 +290,9 @@ const SplitFlow = () => {
         ? ids.filter(id => included[id] !== false)
         : ids.filter(id => method === 'adjust' || toPaise(values[id]) > 0);
     const body = {
-      description: note.trim() || catName,
+      description: note.trim() || category.fallbackNote,
       totalAmount: total / 100,
-      category: cat ?? undefined,
+      ...category.fields,
       expenseDate: dateFor(when, picked).toISOString(),
       paidBy: whoPaid,
       splitType: method as SplitType,
@@ -352,8 +331,8 @@ const SplitFlow = () => {
     try {
       const res = await moneyApi.add({
         amount: total / 100,
-        description: note.trim() || catName,
-        category: cat,
+        description: note.trim() || category.fallbackNote,
+        ...category.fields,
         expenseDate: dateFor(when, picked).toISOString(),
       });
       const id = res.data?.data?.[0]?.id;
@@ -396,39 +375,7 @@ const SplitFlow = () => {
   const details = (
     <>
       <SectionLabel>Details</SectionLabel>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{gap: 6}}>
-        {cats.map(x => {
-          const on = x.id === cat;
-          return (
-            <Tap
-              key={x.id}
-              onPress={() => setCat(x.id)}
-              accessibilityState={{selected: on}}
-              style={{
-                height: 48,
-                paddingLeft: 12,
-                paddingRight: 16,
-                borderRadius: on ? 24 : 14,
-                backgroundColor: on ? t.brand : t.surface2,
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 8,
-              }}>
-              <Icon
-                name={categoryIcon(x.name)}
-                size={20}
-                color={on ? t.onBrand : t.text}
-              />
-              <T v="labelSemi" color={on ? t.onBrand : t.text}>
-                {x.name}
-              </T>
-            </Tap>
-          );
-        })}
-      </ScrollView>
+      <CategoryButton category={category} note={note} />
       <Segmented<When>
         value={when}
         onChange={k => (k === 'pick' ? setPicking(true) : setWhen(k))}
@@ -780,42 +727,16 @@ const SplitFlow = () => {
         </T>
       </View>
 
+      <CategoryButton category={category} note={note} money={personal} />
+
       {personal ? (
-        <View style={{flexDirection: 'row', flexWrap: 'wrap', gap: 6}}>
-          {cats.map(x => {
-            const on = x.id === cat;
-            return (
-              <View key={x.id} style={{width: '23.5%'}}>
-                <Tap
-                  onPress={() => setCat(x.id)}
-                  accessibilityState={{selected: on}}
-                  accessibilityLabel={x.name}
-                  style={{
-                    height: 60,
-                    borderRadius: on ? 24 : 14,
-                    backgroundColor: on ? t.money : t.surface2,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}>
-                  <T
-                    v="bodySemi"
-                    color={on ? t.onMoney : t.text}
-                    numberOfLines={1}>
-                    {shortCat(x.name)}
-                  </T>
-                </Tap>
-              </View>
-            );
-          })}
-          <View style={{width: '100%'}}>
-            <Segmented<When>
-              value={when}
-              onChange={k => (k === 'pick' ? setPicking(true) : setWhen(k))}
-              options={whenOptions}
-              height={44}
-            />
-          </View>
-        </View>
+        <Segmented<When>
+          value={when}
+          onChange={k => (k === 'pick' ? setPicking(true) : setWhen(k))}
+          options={whenOptions}
+          fill={t.money}
+          ink={t.onMoney}
+        />
       ) : (
         <Tap
           onPress={() => setStep('picker')}
