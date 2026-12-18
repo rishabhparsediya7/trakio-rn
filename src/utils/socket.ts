@@ -35,4 +35,22 @@ socket.on('connect_error', async error => {
   }
 });
 
+// The chat on screen ("friend:<id>" or "group:<id>"). The server skips the
+// push for a message only when its chat is open, so it must always know.
+let viewing: string | null = null;
+
+export function setViewing(chat: string | null) {
+  viewing = chat;
+  if (socket.connected) {
+    socket.emit('viewing', chat);
+  }
+}
+
+// A new connection starts with nothing open on the server's side.
+socket.on('connect', () => {
+  if (viewing) {
+    socket.emit('viewing', viewing);
+  }
+});
+
 export default socket;

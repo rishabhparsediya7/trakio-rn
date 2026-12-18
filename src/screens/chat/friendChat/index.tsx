@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import {errorText, useLoad} from '../../../hooks/useLoad';
+import {useViewingChat} from '../../../hooks/useViewingChat';
 import {AuthorizeNavigationStackList} from '../../../navigators/authorizeStack';
 import {useAuthorizeNavigation} from '../../../navigators/navigators';
 import {useAuth} from '../../../providers/AuthProvider';
@@ -89,6 +90,7 @@ const FriendChat = () => {
   const params =
     useRoute<RouteProp<AuthorizeNavigationStackList, 'FriendChat'>>().params;
   const id = params.id;
+  useViewingChat(`friend:${id}`);
 
   const people = useLoad(() => friendsApi.getPeople(), []);
   const friendship = useFriendActions(() => people.reload());
