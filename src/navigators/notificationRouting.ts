@@ -41,6 +41,12 @@ function route(d: Record<string, string>) {
     nav.navigate('ExpenseDetail', {splitId: d.splitExpenseId});
   } else if (d.groupId) {
     nav.navigate('Group', {groupId: d.groupId});
+  } else if (d.type === 'budget') {
+    // Back from the category leads to My money, not to where you were.
+    nav.navigate('Money');
+    if (d.categoryId) {
+      nav.navigate('MoneyCategory', {categoryId: Number(d.categoryId)});
+    }
   } else if (d.type === 'splink_request') {
     nav.navigate('Tabs', {screen: 'Friends'});
   } else if (d.type === 'settlement' && d.friendId) {
