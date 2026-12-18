@@ -10,10 +10,12 @@ import FriendChatScreen from '../screens/chat/friendChat';
 import AddMembers from '../screens/groups/AddMembers';
 import Group from '../screens/groups/Group';
 import GroupSettings from '../screens/groups/GroupSettings';
+import EditExpense from '../screens/money/EditExpense';
 import Money from '../screens/money/Money';
 import Profile from '../screens/profile/Profile';
 import ExpenseDetail from '../screens/split/ExpenseDetail';
 import SplitFlow from '../screens/split/SplitFlow';
+import {Spend} from '../services/moneyApi';
 import {Entry} from '../services/splitApi';
 import MainTabs from './MainTabs';
 
@@ -38,6 +40,8 @@ export type AuthorizeNavigationStackList = {
   ExpenseDetail: {splitId: string} | {payment: Entry};
   Profile: undefined;
   Money: {tab?: 'over' | 'list' | 'report'} | undefined;
+  /** A personal expense, from the list in My money. */
+  EditExpense: {spend: Spend};
   /** Everything with one person: splits, payments and messages, as a chat. */
   FriendChat: {id: string; name?: string; photo?: string | null};
   UpdatePassword: undefined;
@@ -88,6 +92,11 @@ const AuthorizeNavigation = () => {
         <Stack.Screen
           name="Money"
           component={Money}
+          options={{animation: 'slide_from_bottom'}}
+        />
+        <Stack.Screen
+          name="EditExpense"
+          component={EditExpense}
           options={{animation: 'slide_from_bottom'}}
         />
         <Stack.Screen name="FriendChat" component={FriendChatScreen} />
