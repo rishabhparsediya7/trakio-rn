@@ -14,6 +14,8 @@ export const icons = {
   close: 'M6 6l12 12M18 6 6 18',
   search: 'M11 17.5a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM16 16l4.5 4.5',
   chevron: 'm9 5 7 7-7 7',
+  down: 'm5 9 7 7 7-7',
+  edit: 'M5 19h3.5L19 8.5 15.5 5 5 15.5zM13 7.5l3.5 3.5',
   settings: 'M4 7h10M18 7h2M4 17h2M10 17h10M14 4.5v5M6 14.5v5',
   open: 'M7 17 17 7M9 7h8v8',
   check: 'm5 12.5 4.5 4.5L19 7.5',
@@ -25,7 +27,12 @@ export const icons = {
   sparkle: 'M12 3l2 5.5L19.5 10.5 14 12.5 12 18l-2-5.5L4.5 10.5 10 8.5z',
   // Categories
   food: 'M7 3v8M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 11v10M17 3c-2 1-3 4-3 7h3zM17 10v11',
-  travel: 'M5 16v-4l2-5h10l2 5v4zM5 12h14M7 16v2.5M17 16v2.5',
+  groceries:
+    'M4 10h16l-1.8 9.5H5.8zM8 10l3-6M16 10l-3-6M10 13.5v2.5M14 13.5v2.5',
+  transport: 'M5 16v-4l2-5h10l2 5v4zM5 12h14M7 16v2.5M17 16v2.5',
+  travel: 'M21 4 3 11l7 3 3 7z',
+  rent: 'M12 4 4.5 10.5V20H10v-5.5h4V20h5.5v-9.5z',
+  health: 'M9.5 4h5v5.5H20v5h-5.5V20h-5v-5.5H4v-5h5.5z',
   bills: 'M13 3 5 14h6l-1 7 8-11h-6z',
   fun: 'M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4z',
   shopping: 'M6 8h12l1 12H5zM9 8a3 3 0 0 1 6 0',
@@ -67,11 +74,15 @@ export const Icon = ({
   </Svg>
 );
 
-/** Category ids are the server's; names can change, icons follow the id. */
+/** The icon for a category, by its name on the server. */
 export const categoryIcon = (name?: string | null): IconName => {
   const n = (name ?? '').toLowerCase();
   if (n.includes('food')) {return 'food';}
-  if (n.includes('transport') || n.includes('travel')) {return 'travel';}
+  if (n.includes('grocer')) {return 'groceries';}
+  if (n.includes('transport')) {return 'transport';}
+  if (n.includes('travel')) {return 'travel';}
+  if (n.includes('rent')) {return 'rent';}
+  if (n.includes('health')) {return 'health';}
   if (n.includes('bill')) {return 'bills';}
   if (n.includes('entertain') || n.includes('fun')) {return 'fun';}
   if (n.includes('shop')) {return 'shopping';}
