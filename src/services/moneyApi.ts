@@ -25,9 +25,12 @@ export interface CategorySpend {
   lastMonth: number;
 }
 
-export interface MoneySummary {
-  month: number;
-  year: number;
+/** Calendar month on the API's clock, numbered from 1 to 12. */
+export type Period = {month: number; year: number};
+
+export interface MoneySummary extends Period {
+  /** Older APIs only support the current month's expense list. */
+  isCurrentMonth?: boolean;
   income: number;
   budget: number | null;
   personal: number;
@@ -71,6 +74,8 @@ const moneyApi = {
 
   list: async (params: {
     filter?: string;
+    month?: number;
+    year?: number;
     source?: 'personal' | 'split';
     startDate?: string;
     endDate?: string;

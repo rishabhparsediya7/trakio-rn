@@ -1,7 +1,9 @@
+import {RouteProp, useRoute} from '@react-navigation/native';
 import React, {useEffect, useState} from 'react';
 import {ScrollView, View} from 'react-native';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
 import {useLoad} from '../../hooks/useLoad';
+import {AuthorizeNavigationStackList} from '../../navigators/authorizeStack';
 import {useAuthorizeNavigation} from '../../navigators/navigators';
 import {useTokens} from '../../providers/ThemeContext';
 import moneyApi, {Option} from '../../services/moneyApi';
@@ -19,6 +21,7 @@ import {
   shortDate,
   useSnack,
 } from '../../ui';
+import {monthLabel} from '../money/MonthPicker';
 import {generateAndShareExpenseReport} from '../../utils/fileUtil';
 
 type Range = 'week' | 'month' | 'year' | 'custom';
@@ -35,14 +38,27 @@ const ExportData = () => {
   const t = useTokens();
   const say = useSnack();
   const nav = useAuthorizeNavigation();
+  const {params: period} =
+    useRoute<RouteProp<AuthorizeNavigationStackList, 'ExportData'>>();
   const [range, setRange] = useState<Range>('month');
   const [source, setSource] = useState<Source>('all');
   const [cats, setCats] = useState<Option[]>([]);
   const [cat, setCat] = useState<number | null>(null);
-  const [from, setFrom] = useState(
-    () => new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+  const [from, setFrom] = useState(() =>
+    period
+      ? new Date(period.year, period.month - 1, 1)
+      : new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   );
-  const [to, setTo] = useState(new Date());
+  const [to, setTo] = useState(() =>
+    period
+      ? new Date(
+          Math.min(
+            Date.now(),
+            new Date(period.year, period.month, 0).getTime(),
+          ),
+        )
+      : new Date(),
+  );
   const [picking, setPicking] = useState<'from' | 'to' | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -53,33 +69,28 @@ const ExportData = () => {
       .catch(() => {});
   }, []);
 
-  const query = () => {
-    const p = new URLSearchParams();
-    p.set('filter', range);
-    if (range === 'custom') {
-      p.set('startDate', day(from));
-      p.set('endDate', day(to));
-    }
-    if (source !== 'all') {p.set('source', source);}
-    if (cat) {p.set('categoryId', String(cat));}
-    return p.toString();
+  // The preview and PDF must always use exactly the same filters.
+  const filters = {
+    filter: range,
+    ...(range === 'month' ? period : {}),
+    ...(range === 'custom' ? {startDate: day(from), endDate: day(to)} : {}),
+    ...(source !== 'all' ? {source} : {}),
+    ...(cat ? {categoryId: String(cat)} : {}),
   };
-
-  const preview = useLoad(async () => {
-    return moneyApi.list({
-      filter: range,
-      startDate: range === 'custom' ? day(from) : undefined,
-      endDate: range === 'custom' ? day(to) : undefined,
-      source: source === 'all' ? undefined : source,
-      categoryId: cat ? String(cat) : undefined,
-      limit: 1,
-    });
-  }, [range, source, cat, from.getTime(), to.getTime()]);
+  const query = new URLSearchParams();
+  Object.entries(filters).forEach(([key, value]) =>
+    query.append(key, String(value)),
+  );
+  const filterQuery = query.toString();
+  const preview = useLoad(
+    () => moneyApi.list({...filters, limit: 1}),
+    [filterQuery],
+  );
 
   const exportPdf = async () => {
     setBusy(true);
     try {
-      await generateAndShareExpenseReport(query());
+      await generateAndShareExpenseReport(filterQuery);
     } catch {
       say('Could not make the report. Try again.');
     } finally {
@@ -100,7 +111,9 @@ const ExportData = () => {
       }>
       <Header onBack={() => nav.goBack()} title="Report" />
 
-      <SectionLabel>Period</SectionLabel>
+      <SectionLabel>
+        {range === 'month' && period ? monthLabel(period) : 'Period'}
+      </SectionLabel>
       <Segmented<Range>
         value={range}
         onChange={setRange}
@@ -182,8 +195,11 @@ const ExportData = () => {
         date={picking === 'to' ? to : from}
         maximumDate={new Date()}
         onConfirm={d => {
-          if (picking === 'from') {setFrom(d);}
-          else {setTo(d);}
+          if (picking === 'from') {
+            setFrom(d);
+          } else {
+            setTo(d);
+          }
           setPicking(null);
         }}
         onCancel={() => setPicking(null)}

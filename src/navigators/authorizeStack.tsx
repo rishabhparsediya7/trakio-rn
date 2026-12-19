@@ -16,7 +16,7 @@ import MoneyCategory from '../screens/money/MoneyCategory';
 import Profile from '../screens/profile/Profile';
 import ExpenseDetail from '../screens/split/ExpenseDetail';
 import SplitFlow from '../screens/split/SplitFlow';
-import {Spend} from '../services/moneyApi';
+import {Period, Spend} from '../services/moneyApi';
 import {Entry} from '../services/splitApi';
 import MainTabs from './MainTabs';
 
@@ -42,13 +42,13 @@ export type AuthorizeNavigationStackList = {
   Profile: undefined;
   Money: {tab?: 'over' | 'list' | 'report'} | undefined;
   /** One category in My money; also where a budget reminder leads. */
-  MoneyCategory: {categoryId: number};
+  MoneyCategory: {categoryId: number; period?: Period};
   /** A personal expense, from the list in My money. */
   EditExpense: {spend: Spend};
   /** Everything with one person: splits, payments and messages, as a chat. */
   FriendChat: {id: string; name?: string; photo?: string | null};
   UpdatePassword: undefined;
-  ExportData: undefined;
+  ExportData: Period | undefined;
   QuickAddExpense: undefined;
 };
 
