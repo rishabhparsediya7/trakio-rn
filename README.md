@@ -22,7 +22,7 @@ The core loop: **add an expense → people see it (or get invited) → balances 
 | Where | What it does |
 | --- | --- |
 | **Home** | Your overall balance, the people behind it as "cookie" bubbles sized by amount, the one next thing to do (pay or remind), and a "My money" card. A new account gets a first-run screen instead. |
-| **Groups** | Your groups with your balance in each. A group has **Expenses**, **Balances** (who owes whom, with simplify debts), **Totals** and **Chat** tabs, plus settings and members. |
+| **Groups** | Your groups with your balance in each. A group has **Expenses**, **Balances** (who owes whom, with simplify debts), **Totals** and **Chat** tabs, plus settings and members. Settle your balances to leave. Groups you left stay below active groups with read-only history. In their settings, **Delete group for me** removes the group from your list and keeps your spending in My money. |
 | **Split** (the big + in the tab bar) | Amount on a keypad, what it was for, who's in (a group or people), who paid, and how: equally, exact amounts, percentages, shares or equal plus extras. Also adds a personal expense. |
 | **Friends** | Everyone you share money with, friend requests, and adding people by email. People who haven't joined yet are kept as invited placeholders, and their balance is waiting for them when they sign up. |
 | **Person sheet** | Tap anyone: your balance with them, split by group, then the one action that fits: slide to mark that you paid, remind them, or start a split. |
