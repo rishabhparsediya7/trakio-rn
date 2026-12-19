@@ -8,7 +8,6 @@ import {useTokens} from '../../providers/ThemeContext';
 import moneyApi from '../../services/moneyApi';
 import {
   Button,
-  Card,
   Empty,
   Field,
   Header,
@@ -18,55 +17,45 @@ import {
   Sheet,
   T,
   Tap,
-  monthName,
   rupees,
   useSnack,
 } from '../../ui';
 import {
   CategoryTile,
   LimitBar,
-  SpendRow,
   asMoney,
   digits,
   isNearly,
   restOfMonth,
   shortCategory,
 } from './parts';
+import {monthLabel, shiftMonth} from './MonthPicker';
+import {SpendingScreen} from './SpendingList';
 
-/** One category this month: what went in, what is left, and its limit. */
+/** Open the same month as My money, or the current month from a notification. */
 const MoneyCategory = () => {
   const t = useTokens();
   const say = useSnack();
   const nav = useAuthorizeNavigation();
-  const {categoryId} =
+  const {categoryId, period} =
     useRoute<RouteProp<AuthorizeNavigationStackList, 'MoneyCategory'>>().params;
   const [amount, setAmount] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const summary = useLoad(() => moneyApi.summary(), [categoryId]);
-  const spends = useLoad(
-    () =>
-      moneyApi.list({
-        filter: 'month',
-        categoryId: String(categoryId),
-        limit: 100,
-      }),
-    [categoryId],
+  const summary = useLoad(
+    () => moneyApi.summary(period?.month, period?.year),
+    [period?.month, period?.year],
   );
-  const reload = (pull = false) => {
-    summary.reload(pull);
-    spends.reload();
-  };
-
-  const category = summary.data?.byCategory.find(
-    c => c.categoryId === categoryId,
-  );
-  if (!category) {
+  const s = summary.data;
+  const category = s?.byCategory.find(c => c.categoryId === categoryId);
+  if (!s || !category) {
     return (
-      <Screen>
+      <Screen
+        refreshing={summary.refreshing}
+        onRefresh={() => summary.reload(true)}>
         <Header onBack={() => nav.goBack()} title="My money" />
         {summary.data ? (
-          <Empty title="Nothing here this month" />
+          <Empty title={`Nothing in ${monthLabel(summary.data)}`} />
         ) : summary.error ? (
           <Empty title={summary.error} />
         ) : (
@@ -77,8 +66,8 @@ const MoneyCategory = () => {
   }
 
   const {name, amount: spent, limit, lastMonth} = category;
-  const now = new Date();
-  const month = monthName(now);
+  const month = monthLabel(s);
+  const current = s.isCurrentMonth ?? !period;
   const left = limit === null ? 0 : limit - spent;
   const over = limit !== null && left < 0;
   const nearly = isNearly(spent, limit);
@@ -89,7 +78,7 @@ const MoneyCategory = () => {
     try {
       await moneyApi.setLimit(categoryId, next);
       setAmount(null);
-      reload();
+      summary.reload();
       say(
         next
           ? `${rupees(next)} a month for ${shortCategory(name)}`
@@ -103,7 +92,11 @@ const MoneyCategory = () => {
   };
 
   return (
-    <Screen refreshing={summary.refreshing} onRefresh={() => reload(true)}>
+    <SpendingScreen
+      period={s}
+      categoryId={categoryId}
+      refreshing={summary.refreshing}
+      onRefresh={() => summary.reload(true)}>
       <Header onBack={() => nav.goBack()} title={name} />
 
       <View
@@ -120,7 +113,7 @@ const MoneyCategory = () => {
             alignItems: 'center',
             justifyContent: 'space-between',
           }}>
-          <T v="body" color={ink}>
+          <T v="body" color={ink} style={{flexShrink: 1}}>
             Spent in {month}
           </T>
           {limit ? (
@@ -174,8 +167,14 @@ const MoneyCategory = () => {
         <T v="body" color={ink}>
           {!limit
             ? categoryId
-              ? 'No limit on this category.'
+              ? current
+                ? 'No limit on this category.'
+                : 'No limit on record for this month.'
               : 'These have no category yet.'
+            : !current
+            ? over
+              ? `${rupees(left)} over the limit.`
+              : `${rupees(left)} of the limit unused.`
             : over
             ? `You planned ${rupees(limit)} for ${month}.`
             : left === 0
@@ -184,7 +183,7 @@ const MoneyCategory = () => {
         </T>
       </View>
 
-      {categoryId ? (
+      {categoryId && current ? (
         <Tap
           onPress={() => setAmount(limit ? String(limit) : '')}
           style={{
@@ -200,25 +199,7 @@ const MoneyCategory = () => {
         </Tap>
       ) : null}
 
-      <SectionLabel>This month</SectionLabel>
-      <Card>
-        {!spends.data ? <Loading /> : null}
-        {spends.data?.expenses.map((x, i) => (
-          <SpendRow
-            key={`${x.kind}-${x.id}`}
-            spend={x}
-            first={!i}
-            onPress={() =>
-              x.kind === 'personal'
-                ? nav.navigate('EditExpense', {spend: x})
-                : nav.navigate('ExpenseDetail', {splitId: x.id})
-            }
-          />
-        ))}
-        {spends.data && !spends.data.expenses.length ? (
-          <Empty title="Nothing spent yet" />
-        ) : null}
-      </Card>
+      <SectionLabel>{month}</SectionLabel>
 
       <Sheet
         visible={amount !== null}
@@ -229,8 +210,7 @@ const MoneyCategory = () => {
           <View style={{flex: 1}}>
             <T v="h2">Limit for {shortCategory(name)}</T>
             <T v="label" color={t.muted}>
-              You spent {rupees(lastMonth)} in{' '}
-              {monthName(new Date(now.getFullYear(), now.getMonth() - 1, 1))}.
+              You spent {rupees(lastMonth)} in {monthLabel(shiftMonth(s, -1))}.
             </T>
           </View>
         </View>
@@ -277,7 +257,7 @@ const MoneyCategory = () => {
           ) : null}
         </View>
       </Sheet>
-    </Screen>
+    </SpendingScreen>
   );
 };
 

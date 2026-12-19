@@ -93,10 +93,12 @@ export const LimitBar = ({
 /** A category with what was spent on it and what is left of its limit. */
 export const CategoryRow = ({
   category: {name, amount, limit},
+  historical,
   first,
   onPress,
 }: {
   category: CategorySpend;
+  historical?: boolean;
   first: boolean;
   onPress: () => void;
 }) => {
@@ -104,7 +106,9 @@ export const CategoryRow = ({
   const nearly = isNearly(amount, limit);
   const left = (limit ?? 0) - amount;
   const status = !limit
-    ? 'No limit'
+    ? historical
+      ? 'No limit on record'
+      : 'No limit'
     : left < 0
     ? `${rupees(left)} over`
     : `${rupees(left)} left`;
