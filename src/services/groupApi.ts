@@ -7,6 +7,7 @@ export interface Person {
 }
 
 export interface GroupListItem {
+  leftAt: string | null;
   id: string;
   name: string;
   description: string | null;
@@ -45,6 +46,7 @@ export interface GroupMember {
 }
 
 export interface GroupDetail {
+  leftAt: string | null;
   id: string;
   name: string;
   description: string | null;
@@ -90,8 +92,11 @@ export interface CreateGroupParams {
 }
 
 const groupApi = {
-  list: async () =>
-    (await api.get('/api/group/list')).data.data as GroupListItem[],
+  list: async ({includeLeft = false} = {}) => {
+    const groups = (await api.get('/api/group/list')).data
+      .data as GroupListItem[];
+    return includeLeft ? groups : groups.filter(g => !g.leftAt);
+  },
 
   details: async (groupId: string) =>
     (await api.get(`/api/group/details/${groupId}`)).data.data as GroupDetail,
@@ -115,7 +120,8 @@ const groupApi = {
   removeMembers: (groupId: string, members: string[]) =>
     api.post('/api/group/removeMembers', {groupId, members}),
 
-  remove: (groupId: string) => api.post('/api/group/deleteGroup', {groupId}),
+  deleteForMe: (groupId: string) =>
+    api.post('/api/group/deleteForMe', {groupId}),
 
   getGroupMessages: (groupId: string, page: number = 1) =>
     api.get(`/api/group/${groupId}/messages`, {params: {page}}),
