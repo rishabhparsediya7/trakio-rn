@@ -109,7 +109,8 @@ const ExpenseDetail = () => {
             {payment.description ? `, “${payment.description}”` : ''}
           </T>
         </View>
-        {payment.paidBy === user.userId || payment.paidTo === user.userId ? (
+        {payment.canUndo &&
+        (payment.paidBy === user.userId || payment.paidTo === user.userId) ? (
           <Button
             label="Delete payment"
             tone="danger"
@@ -153,10 +154,11 @@ const ExpenseDetail = () => {
   const how = HOW_NAME[s.splitType as keyof typeof HOW_NAME] ?? 'by amounts';
 
   const rowText = (p: (typeof s.participants)[number]) => {
-    if (p.userId === s.paidBy)
-      {return p.userId === user.userId
+    if (p.userId === s.paidBy) {
+      return p.userId === user.userId
         ? 'Your share'
-        : `${firstName(p.name)}’s share`;}
+        : `${firstName(p.name)}’s share`;
+    }
     const who =
       p.userId === user.userId ? 'You owe' : `${firstName(p.name)} owes`;
     return `${who} ${

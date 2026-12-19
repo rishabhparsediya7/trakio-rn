@@ -65,6 +65,7 @@ export interface Entry {
   paidTo: string | null;
   paidToName: string | null;
   batchId: string | null;
+  canUndo: boolean;
   yourShare: number;
   /** Only when listed with a friend: their share of an expense. */
   theirShare: number | null;
