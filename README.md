@@ -28,7 +28,7 @@ The core loop: **add an expense → people see it (or get invited) → balances 
 | **Person sheet** | Tap anyone: your balance with them, split by group, then the one action that fits: slide to mark that you paid, remind them, or start a split. |
 | **Chat with a friend** | Everything between you two as a chat: their splits and payments as cards on the side of whoever paid, mixed in with end-to-end encrypted messages, with Split, Settle and Remind at the bottom. |
 | **Activity** | What happened in your groups and splits, plus your inbox (friend requests, reminders), with an unread dot on the tab. |
-| **My money** | This month's budget, income and what's left; spending by category; the full list (personal and your split shares); a PDF report. A group's CSV export is in its settings. |
+| **My money** | Browse monthly budgets, income and spending with the month arrows. Expenses and category details load 25 entries at a time as you scroll. PDF exports follow the selected month. Changes to budgets and limits are available in the current month. A group's CSV export is in its settings. |
 | **Profile** | Name, photo, theme (System, Light or Dark), notifications, password, export, sign out. |
 
 Payments can be undone from the snackbar for a few seconds after you settle.
