@@ -25,6 +25,7 @@ The core loop: **add an expense → people see it (or get invited) → balances 
 | **Groups** | Your groups with your balance in each. A group has **Expenses**, **Balances** (who owes whom, with simplify debts), **Totals** and **Chat** tabs, plus settings and members. Settle your balances to leave. Groups you left stay below active groups with read-only history. In their settings, **Delete group for me** removes the group from your list and keeps your spending in My money. |
 | **Split** (the big + in the tab bar) | Amount on a keypad, what it was for, who's in (a group or people), who paid, and how: equally, exact amounts, percentages, shares or equal plus extras. Also adds a personal expense. |
 | **Friends** | Everyone you share money with, friend requests, and adding people by email. People who haven't joined yet are kept as invited placeholders, and their balance is waiting for them when they sign up. |
+| **Expense history** | Open an edited split and tap Expense history to see who changed what and when. Activity opens a read-only copy of deleted splits and direct splits you were removed from. |
 | **Person sheet** | Tap anyone: your balance with them, split by group, then the one action that fits: slide to mark that you paid, remind them, or start a split. |
 | **Chat with a friend** | Everything between you two as a chat: their splits and payments as cards on the side of whoever paid, mixed in with end-to-end encrypted messages, with Split, Settle and Remind at the bottom. |
 | **Activity** | What happened in your groups and splits, plus your inbox (friend requests, reminders), with an unread dot on the tab. |
@@ -73,7 +74,7 @@ src/
   navigators/   authorizeStack (every signed-in route) and MainTabs (the floating tab bar)
   screens/
     home/ groups/ friends/ activity/ money/ profile/    The tabs and their pages
-    split/        SplitFlow (entry, picker, how), splitMath, ExpenseDetail
+    split/        SplitFlow (entry, picker, how), splitMath, ExpenseDetail, ExpenseHistorySheet
     shared/       PersonSheet, NewGroupSheet, AddFriendSheet, FirstRun, look (balance colours)
     chat/         Friend chat (history + messages) and its crypto/key services
     signin/ signup/ onboarding/ otpVerification/ forgotPassword/   Signed-out flow
