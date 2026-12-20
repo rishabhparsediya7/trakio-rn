@@ -106,6 +106,7 @@ const SplitFlow = () => {
   const [included, setIncluded] = useState<Record<string, boolean>>({});
   const [values, setValues] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [version, setVersion] = useState<number>();
 
   // Start from a group, from people, or from the split being edited.
   useEffect(() => {
@@ -137,6 +138,11 @@ const SplitFlow = () => {
         .getDetails(params.editId)
         .then(async res => {
           const s = res.data.data;
+          if (!s.canEdit) {
+            nav.goBack();
+            say('This split is read-only');
+            return;
+          }
           setAmt(String(s.totalAmount));
           setNote(s.description);
           category.keep(s.categoryId);
@@ -184,6 +190,7 @@ const SplitFlow = () => {
               );
             }
           }
+          setVersion(s.version);
           setValues(
             m === 'equal'
               ? {}
@@ -238,7 +245,7 @@ const SplitFlow = () => {
   const mine = c.shares[me] ?? 0;
   const delta = whoPaid === me ? total - mine : -mine;
   const anyoneElse = ids.some(id => id !== whoPaid && (c.shares[id] ?? 0) > 0);
-  const ok = total > 0 && c.adds && anyoneElse;
+  const ok = total > 0 && c.adds && anyoneElse && (!params.editId || !!version);
 
   const result = personal
     ? total > 0
@@ -304,7 +311,10 @@ const SplitFlow = () => {
     };
     try {
       if (params.editId) {
-        await splitApi.update(params.editId, body);
+        if (!version) {
+          return;
+        }
+        await splitApi.update(params.editId, {...body, version});
         nav.goBack();
         say('Split updated');
       } else {
@@ -313,10 +323,18 @@ const SplitFlow = () => {
         nav.goBack();
         say(
           result || 'Split added',
-          id ? () => splitApi.delete(id).catch(() => {}) : undefined,
+          id
+            ? () =>
+                splitApi
+                  .delete(id, res.data.data.version)
+                  .catch(e => say(errorText(e, 'Could not undo this split')))
+            : undefined,
         );
       }
-    } catch (e) {
+    } catch (e: any) {
+      if (params.editId && e?.response?.status === 409) {
+        nav.replace('ExpenseDetail', {splitId: params.editId});
+      }
       say(errorText(e, 'Could not save the split'));
     } finally {
       setBusy(false);

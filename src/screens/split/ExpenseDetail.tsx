@@ -6,7 +6,7 @@ import {AuthorizeNavigationStackList} from '../../navigators/authorizeStack';
 import {useAuthorizeNavigation} from '../../navigators/navigators';
 import {useAuth} from '../../providers/AuthProvider';
 import {useTokens} from '../../providers/ThemeContext';
-import splitApi from '../../services/splitApi';
+import splitApi, {ExpenseHistory, Split} from '../../services/splitApi';
 import {
   Avatar,
   Button,
@@ -18,6 +18,7 @@ import {
   Icon,
   Loading,
   Screen,
+  SettingRow,
   T,
   categoryIcon,
   cookiePath,
@@ -27,6 +28,7 @@ import {
   useSnack,
 } from '../../ui';
 import {look} from '../shared/look';
+import {ExpenseHistorySheet} from './ExpenseHistorySheet';
 import {HOW_NAME} from './splitMath';
 
 const TILE = cookiePath(8, 4);
@@ -43,11 +45,19 @@ const ExpenseDetail = () => {
   const splitId = 'splitId' in params ? params.splitId : null;
   const [busy, setBusy] = useState(false);
 
-  const split = useLoad(
-    async () =>
-      splitId ? (await splitApi.getDetails(splitId)).data.data : null,
-    [splitId],
-  );
+  const [showHistory, setShowHistory] = useState(false);
+  const split = useLoad<{
+    live?: Split;
+    history?: ExpenseHistory;
+  } | null>(async () => {
+    if (!splitId) return null;
+    try {
+      return {live: (await splitApi.getDetails(splitId)).data.data};
+    } catch (e: any) {
+      if (e?.response?.status !== 404) throw e;
+      return {history: await splitApi.history(splitId)};
+    }
+  }, [splitId]);
   const you = (id: string | null | undefined, name?: string | null) =>
     id === user.userId ? 'You' : firstName(name ?? 'Someone');
 
@@ -68,7 +78,10 @@ const ExpenseDetail = () => {
             await run();
             nav.goBack();
             say(done);
-          } catch (e) {
+          } catch (e: any) {
+            if (e?.response?.status === 409) {
+              split.reload();
+            }
             say(errorText(e, 'Could not delete it'));
           } finally {
             setBusy(false);
@@ -129,8 +142,10 @@ const ExpenseDetail = () => {
     );
   }
 
-  const s = split.data;
-  if (!s) {
+  const live = split.data?.live;
+  const history = split.data?.history;
+  const s = live ?? history?.expense;
+  if (!s || split.error) {
     return (
       <Screen>
         <Header onBack={() => nav.goBack()} />
@@ -143,18 +158,22 @@ const ExpenseDetail = () => {
     );
   }
 
+  const count = history?.totalVersions ?? live?.historyCount ?? 0;
+  const latest = history?.history[0];
+  const editor = latest?.performedBy;
+  const actor = editor ? you(editor.id, editor.name) : 'Someone';
   const mineShare =
     s.participants.find(p => p.userId === user.userId)?.amountOwed ?? 0;
   const effect =
     Math.round(
       ((s.paidBy === user.userId ? s.totalAmount : 0) - mineShare) * 100,
     ) / 100;
-  const L = look(t, effect);
+  const L = look(t, history ? 0 : effect);
   const payerName = you(s.paidBy, s.paidByName);
   const how = HOW_NAME[s.splitType as keyof typeof HOW_NAME] ?? 'by amounts';
 
   const rowText = (p: (typeof s.participants)[number]) => {
-    if (p.userId === s.paidBy) {
+    if (history || p.userId === s.paidBy) {
       return p.userId === user.userId
         ? 'Your share'
         : `${firstName(p.name)}’s share`;
@@ -181,7 +200,13 @@ const ExpenseDetail = () => {
         </T>
         <T v="hero">{rupees(s.totalAmount)}</T>
         <T v="bodySemi" color={L.tone}>
-          {effect > 0
+          {history && latest
+            ? history.removed
+              ? `${actor} removed you on ${shortDate(latest.createdAt)}`
+              : history.isDeleted
+              ? `${actor} deleted this split on ${shortDate(latest.createdAt)}`
+              : 'Read-only history'
+            : effect > 0
             ? `You lent ${rupees(effect)}`
             : effect < 0
             ? `You borrowed ${rupees(effect)}`
@@ -198,7 +223,12 @@ const ExpenseDetail = () => {
         }}>
         <T v="bodySemi">{`${payerName} paid, split ${how}`}</T>
         <T v="label" color={t.muted}>
-          {shortDate(s.expenseDate)}, {s.groupName ?? 'Just you two'}
+          {shortDate(s.expenseDate)}
+          {live
+            ? `, ${live.groupName ?? 'Just you two'}`
+            : history?.removed
+            ? ' · Before removal'
+            : ' · Last visible version'}
           {s.category ? `, ${s.category}` : ''}
         </T>
       </View>
@@ -233,7 +263,29 @@ const ExpenseDetail = () => {
       <T v="label" color={t.muted} style={{textAlign: 'center'}}>
         Added by {you(s.createdBy, s.createdByName)} on {shortDate(s.createdAt)}
       </T>
-      {s.canEdit ? (
+      {count > 1 ? (
+        <Card>
+          <SettingRow
+            title="Expense history"
+            hint={
+              history
+                ? `${count} versions`
+                : count === 2
+                ? 'Edited once'
+                : `Edited ${count - 1} times`
+            }
+            onPress={() => setShowHistory(true)}
+          />
+        </Card>
+      ) : null}
+      {showHistory && count > 1 ? (
+        <ExpenseHistorySheet
+          id={s.id}
+          initial={history}
+          onClose={() => setShowHistory(false)}
+        />
+      ) : null}
+      {live?.canEdit ? (
         <ButtonRow>
           <Button
             label="Edit"
@@ -250,7 +302,7 @@ const ExpenseDetail = () => {
               confirmDelete(
                 `Delete ${s.description}?`,
                 'Everyone’s balance changes back. Payments already made stay.',
-                () => splitApi.delete(s.id),
+                () => splitApi.delete(s.id, live.version),
                 `${s.description} deleted`,
               )
             }
