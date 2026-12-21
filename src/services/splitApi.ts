@@ -68,6 +68,7 @@ export interface ExpenseHistory {
 export interface Split {
   version: number;
   historyCount: number;
+  provisionalContacts?: {userId: string; status: 'pending' | 'declined'}[];
   categoryId: number | null;
   id: string;
   description: string;

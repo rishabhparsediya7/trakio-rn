@@ -122,12 +122,17 @@ const SplitFlow = () => {
         .then(({people: list}) =>
           setPeople(
             list
-              .filter(p => params.friendIds!.includes(p.friendId))
+              .filter(
+                p =>
+                  params.friendIds!.includes(p.friendId) &&
+                  (p.isFriend || (p.isPlaceholder && p.relation === 'sent')),
+              )
               .map(p => ({
                 id: p.friendId,
                 name: p.name,
                 photo: p.image,
                 isPlaceholder: p.isPlaceholder,
+                relation: p.relation,
               })),
           ),
         )

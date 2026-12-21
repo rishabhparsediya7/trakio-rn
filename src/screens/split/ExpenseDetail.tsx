@@ -173,6 +173,12 @@ const ExpenseDetail = () => {
   const how = HOW_NAME[s.splitType as keyof typeof HOW_NAME] ?? 'by amounts';
 
   const rowText = (p: (typeof s.participants)[number]) => {
+    if (
+      live?.provisionalContacts?.some(
+        c => c.userId === p.userId && c.status === 'declined',
+      )
+    )
+      return `${firstName(p.name)}’s recorded share`;
     if (history || p.userId === s.paidBy) {
       return p.userId === user.userId
         ? 'Your share'
@@ -206,6 +212,8 @@ const ExpenseDetail = () => {
               : history.isDeleted
               ? `${actor} deleted this split on ${shortDate(latest.createdAt)}`
               : 'Read-only history'
+            : live?.provisionalContacts?.some(p => p.status === 'declined')
+            ? 'Includes declined shares'
             : effect > 0
             ? `You lent ${rupees(effect)}`
             : effect < 0
@@ -232,6 +240,16 @@ const ExpenseDetail = () => {
           {s.category ? `, ${s.category}` : ''}
         </T>
       </View>
+      {live?.provisionalContacts?.length ? (
+        <T v="label" color={t.muted}>
+          {live.provisionalContacts.some(p => p.status === 'pending')
+            ? 'Invited contacts have to accept their previous expenses after joining. '
+            : ''}
+          {live.provisionalContacts.some(p => p.status === 'declined')
+            ? 'Declined shares are kept in history.'
+            : ' '}
+        </T>
+      ) : null}
       <Card style={{paddingHorizontal: 18}}>
         {s.participants.map((p, i) => (
           <View
