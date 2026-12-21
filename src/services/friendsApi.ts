@@ -31,6 +31,21 @@ export interface BalanceSummary {
   net: number;
 }
 
+export interface InvitationReview {
+  token: string;
+  balance: number;
+  entries: {
+    id: string;
+    kind: 'expense' | 'payment';
+    description: string;
+    paidByName?: string | null;
+    date?: string | null;
+    amount: number;
+    yourEffect: number;
+    active: boolean;
+  }[];
+}
+
 export interface FriendRequest {
   friendId: string;
   firstName: string;
@@ -40,6 +55,7 @@ export interface FriendRequest {
   isPlaceholder: boolean;
   createdAt: string | null;
   status: string;
+  review?: InvitationReview | null;
 }
 
 export interface Suggestion {
@@ -60,6 +76,7 @@ const friendsApi = {
     const response = await api.get('/api/friends');
     return response.data.data as {
       summary: BalanceSummary;
+      pendingInvitations?: number;
       people: FriendBalance[];
     };
   },
@@ -92,15 +109,24 @@ const friendsApi = {
   /** Adds someone by email: a request, or an invite if they aren't on Trakio. */
   invite: async (email: string, name?: string) =>
     (await api.post('/api/friends/invite', {email, name})).data.data as {
-      person: {id: string; firstName: string; lastName: string};
+      person: {
+        id: string;
+        firstName: string;
+        lastName: string;
+        profilePicture: string | null;
+        isPlaceholder: boolean;
+      };
       result: RequestResult;
     },
 
   /** Takes back a request or invite you sent. */
   cancel: (friendId: string) => api.post('/api/friends/cancel', {friendId}),
 
-  respond: (friendId: string, action: 'accept' | 'reject') =>
-    api.post('/api/friends/respond', {friendId, action}),
+  respond: (
+    friendId: string,
+    action: 'accept' | 'reject',
+    reviewToken?: string,
+  ) => api.post('/api/friends/respond', {friendId, action, reviewToken}),
 };
 
 export default friendsApi;

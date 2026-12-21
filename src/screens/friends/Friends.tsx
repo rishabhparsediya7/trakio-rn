@@ -14,12 +14,14 @@ import {
   Loading,
   Screen,
   SearchField,
+  Sheet,
   SectionLabel,
   SmallButton,
   T,
   Tap,
   rupees,
   timeAgo,
+  shortDate,
 } from '../../ui';
 import {AddFriendSheet} from '../shared/AddFriendSheet';
 import {useFriendActions} from '../shared/friendActions';
@@ -33,6 +35,7 @@ const Friends = () => {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<SheetPerson | null>(null);
   const [adding, setAdding] = useState(false);
+  const [reviewId, setReviewId] = useState<string | null>(null);
   const [burst, setBurst] = useState<Burst | null>(null);
   const root = useRef<View>(null);
   const pictures = useRef<Record<string, View | null>>({});
@@ -82,14 +85,19 @@ const Friends = () => {
   );
   const received = requests.data?.received ?? [];
   const sent = requests.data?.sent ?? [];
+  const reviewing = received.find(r => r.friendId === reviewId && !!r.review);
 
-  const context = (p: FriendBalance) =>
-    p.parts.map(x => x.groupName ?? 'Just you two').join(', ') ||
-    (p.isPlaceholder
-      ? 'Invited'
-      : p.isFriend
-      ? 'No splits yet'
-      : 'In your groups');
+  const context = (p: FriendBalance) => {
+    const groups = p.parts
+      .map(x => x.groupName)
+      .filter(Boolean)
+      .join(', ');
+    if (p.isFriend) return groups ? `Friend · ${groups}` : 'Friend';
+    if (p.isPlaceholder) return 'Invited';
+    if (p.relation === 'sent')
+      return groups ? `Request pending · ${groups}` : 'Request pending';
+    return groups ? `Group member · ${groups}` : 'Previous expenses';
+  };
 
   return (
     <View ref={root} collapsable={false} style={{flex: 1}}>
@@ -183,7 +191,9 @@ const Friends = () => {
                           {name}
                         </T>
                         <T v="label" color={t.muted} numberOfLines={1}>
-                          Wants to be friends
+                          {r.review
+                            ? 'Invited you · previous expenses'
+                            : 'Wants to be friends'}
                           {r.createdAt
                             ? `, ${timeAgo(r.createdAt).toLowerCase()}`
                             : ''}
@@ -192,14 +202,18 @@ const Friends = () => {
                     </View>
                     <View style={{flexDirection: 'row', gap: 8}}>
                       <SmallButton
-                        label="Accept"
+                        label={r.review ? 'Review' : 'Accept'}
                         tone="brand"
                         grow
                         loading={act.busy === r.friendId}
-                        onPress={() => act.accept(r.friendId, r.firstName)}
+                        onPress={() =>
+                          r.review
+                            ? setReviewId(r.friendId)
+                            : act.accept(r.friendId, r.firstName)
+                        }
                       />
                       <SmallButton
-                        label="Not now"
+                        label={r.review ? 'Decline' : 'Not now'}
                         tone="plain"
                         grow
                         onPress={() => act.decline(r.friendId)}
@@ -337,7 +351,7 @@ const Friends = () => {
               ) : (
                 <Empty
                   title="No friends yet"
-                  hint="Add someone by email or phone, or split with them right away."
+                  hint="Add a friend by email or phone, or invite someone to Trakio."
                 />
               )
             ) : null}
@@ -352,6 +366,74 @@ const Friends = () => {
             even.current = {id, at: Date.now()};
           }}
         />
+        {reviewing?.review && (
+          <Sheet
+            visible
+            onClose={() => setReviewId(null)}
+            label="Review invitation">
+            <T v="h2">{reviewing.firstName} invited you</T>
+            <T v="body">
+              Review the expenses and payments recorded before you joined.
+              Accepting adds them to your account and establishes your
+              friendship.
+            </T>
+            <T v="h1">
+              {reviewing.review.balance < 0
+                ? `You owe ${rupees(reviewing.review.balance)}`
+                : reviewing.review.balance > 0
+                ? `You are owed ${rupees(reviewing.review.balance)}`
+                : 'Even'}
+            </T>
+            {reviewing.review.entries.map(entry => (
+              <View key={`${entry.kind}-${entry.id}`} style={{gap: 3}}>
+                <T v="bodySemi">
+                  {entry.description} · {rupees(entry.amount)}
+                </T>
+                {!!entry.paidByName && (
+                  <T v="label" color={t.muted}>
+                    Paid by {entry.paidByName}
+                    {entry.date ? ` · ${shortDate(entry.date)}` : ''}
+                  </T>
+                )}
+                <T v="label" color={t.muted}>
+                  {!entry.active
+                    ? 'Removed'
+                    : entry.kind === 'payment'
+                    ? entry.yourEffect > 0
+                      ? `You paid ${rupees(entry.amount)}`
+                      : `You received ${rupees(entry.amount)}`
+                    : entry.yourEffect < 0
+                    ? `You owe ${rupees(entry.yourEffect)}`
+                    : entry.yourEffect > 0
+                    ? `You are owed ${rupees(entry.yourEffect)}`
+                    : 'No balance change'}
+                </T>
+              </View>
+            ))}
+            <Button
+              label="Accept invitation"
+              loading={act.busy === reviewing.friendId}
+              onPress={async () => {
+                if (
+                  await act.accept(
+                    reviewing.friendId,
+                    reviewing.firstName,
+                    reviewing.review!.token,
+                  )
+                )
+                  setReviewId(null);
+                else requests.reload();
+              }}
+            />
+            <Button
+              label="Decline"
+              tone="plain"
+              onPress={async () => {
+                if (await act.decline(reviewing.friendId)) setReviewId(null);
+              }}
+            />
+          </Sheet>
+        )}
         <AddFriendSheet
           visible={adding}
           onClose={() => setAdding(false)}

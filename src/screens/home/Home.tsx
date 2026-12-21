@@ -1,4 +1,7 @@
 import React, {useMemo, useState} from 'react';
+import {useNavigation} from '@react-navigation/native';
+import type {BottomTabNavigationProp} from '@react-navigation/bottom-tabs';
+import type {TabStackParamList} from '../../navigators/MainTabs';
 import {useWindowDimensions, View} from 'react-native';
 import {useLoad} from '../../hooks/useLoad';
 import {useAuthorizeNavigation} from '../../navigators/navigators';
@@ -9,6 +12,7 @@ import moneyApi from '../../services/moneyApi';
 import splitApi from '../../services/splitApi';
 import {
   Avatar,
+  Button,
   Cookie,
   Icon,
   Screen,
@@ -62,6 +66,7 @@ const toSheet = (p: FriendBalance): SheetPerson => ({
 const Home = () => {
   const t = useTokens();
   const nav = useAuthorizeNavigation();
+  const tabs = useNavigation<BottomTabNavigationProp<TabStackParamList>>();
   const {user} = useAuth();
   const {width} = useWindowDimensions();
   const [filter, setFilter] = useState<Filter>('all');
@@ -162,6 +167,15 @@ const Home = () => {
         </Tap>
       </View>
 
+      {!!people.data?.pendingInvitations && (
+        <View style={{paddingVertical: 12}}>
+          <Button
+            label="Review expense invitations"
+            tone="tonal"
+            onPress={() => tabs.navigate('Friends')}
+          />
+        </View>
+      )}
       {newbie ? (
         <FirstRunHome
           name={firstName(user.name || 'there')}
