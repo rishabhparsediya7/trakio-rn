@@ -336,8 +336,16 @@ const FriendChat = () => {
     }
   };
 
-  const split = (note?: string, kind?: string) =>
+  const canSplit =
+    !!person &&
+    (person.isFriend || (person.isPlaceholder && person.relation === 'sent'));
+  const split = (note?: string, kind?: string) => {
+    if (!canSplit) {
+      say('Add them as a friend before splitting directly');
+      return;
+    }
     nav.navigate('NewSplit', {friendIds: [id], note, kind});
+  };
 
   const open = (e: Entry) =>
     nav.navigate(
@@ -525,6 +533,7 @@ const FriendChat = () => {
         <ButtonRow>
           <Button
             label="Split"
+            disabled={!canSplit}
             icon="plus"
             height={52}
             onPress={() => split()}
@@ -593,7 +602,7 @@ const FriendChat = () => {
           </View>
         ) : person?.isPlaceholder ? (
           <T v="label" color={t.muted} style={{textAlign: 'center'}}>
-            {first} hasn't joined yet. You can still split with them.
+            {first} hasn't joined yet. Invite them to record direct expenses.
           </T>
         ) : person ? (
           <View

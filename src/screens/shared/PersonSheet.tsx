@@ -148,7 +148,10 @@ export const PersonSheet = ({
       ? {title: `${name} wants to be friends`, hint: 'Say yes to message here'}
       : relation === 'sent'
       ? person.isPlaceholder
-        ? {title: 'Invited', hint: 'Friends as soon as they join'}
+        ? {
+            title: 'Invited',
+            hint: 'They can review the invitation after joining',
+          }
         : {title: 'Request sent', hint: `Waiting on ${name}`}
       : person.isPlaceholder
       ? {title: 'Not on Trakio yet', hint: 'Invite them by email'}
@@ -319,15 +322,21 @@ export const PersonSheet = ({
             loading={busy}
           />
         </ButtonRow>
-      ) : (
+      ) : groupId ||
+        person.isFriend ||
+        relation === 'friend' ||
+        (person.isPlaceholder && relation === 'sent') ? (
         <Button
           label="Start a split"
           onPress={() => {
             onClose();
-            nav.navigate('NewSplit', {friendIds: [person.id]});
+            nav.navigate(
+              'NewSplit',
+              groupId ? {groupId} : {friendIds: [person.id]},
+            );
           }}
         />
-      )}
+      ) : null}
     </Sheet>
   );
 };

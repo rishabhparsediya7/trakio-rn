@@ -257,6 +257,8 @@ const Group = () => {
       name: other?.name ?? 'Someone',
       photo: other?.profilePicture,
       isPlaceholder: other?.isPlaceholder,
+      relation: other?.relation ?? null,
+      isFriend: other?.relation === 'friend',
       parts: amount ? [{groupId, groupName: g.name, amount}] : [],
     };
   };

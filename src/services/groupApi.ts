@@ -1,4 +1,5 @@
 import api from './api';
+import type {Relation} from './friendsApi';
 
 export interface Person {
   id: string;
@@ -41,6 +42,7 @@ export interface GroupMember {
   profilePicture: string | null;
   isPlaceholder: boolean;
   isMember: boolean;
+  relation?: Relation;
   /** Above zero: the group owes them. */
   net: number;
 }
