@@ -69,7 +69,7 @@ const fromFound = (p: FoundPerson): Row => ({
 /**
  * Add a friend: people you already split with first, then anyone by their
  * full email or phone. An email that isn't on Trakio becomes an invite: they
- * get a link, and you're friends as soon as they join.
+ * get a link and can review the invitation when they join.
  */
 export const AddFriendSheet = ({
   visible,
@@ -285,7 +285,8 @@ export const AddFriendSheet = ({
             </T>
             <T v="body" color={t.onBrandC}>
               We’ll email them a link to join. You can split with them right
-              away, and you’re friends as soon as they sign up.
+              away. They'll review the invitation and previous expenses when
+              they sign up.
             </T>
           </View>
           <Field

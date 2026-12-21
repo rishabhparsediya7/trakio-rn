@@ -315,11 +315,11 @@ export const InviteCard = ({
         </View>
         <View style={{gap: 6}}>
           <T v="h2" color={t.onBrandC}>
-            Split with anyone
+            Invite someone to split
           </T>
           <T v="body" color={t.onBrandC}>
-            They don’t need the app yet. Add their email and they get a link to
-            join.
+            If they haven’t joined, you can record expenses after inviting them.
+            They’ll review them when they sign up.
           </T>
         </View>
         <View style={{flexDirection: 'row', gap: 6}}>

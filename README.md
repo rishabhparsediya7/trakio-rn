@@ -115,7 +115,7 @@ The redesign was made on a design canvas first (Trakio redesign: prototype, ever
 
 ## What's next
 
-Done so far: open splitting with anyone (people not on Trakio are invited and their balance waits for them), groups with simplify debts, payments with undo, reminders, the activity feed, My money with your share of splits, and the chat history with each friend.
+Done so far: direct splitting with accepted friends and provisional splitting with invited people, who review their prior expenses after signing up, groups with simplify debts, payments with undo, reminders, the activity feed, My money with your share of splits, and the chat history with each friend.
 
 Still open, roughly in order:
 
