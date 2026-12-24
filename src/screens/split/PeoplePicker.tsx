@@ -220,12 +220,12 @@ export const PeoplePicker = ({
       onGroup?.(null);
       if (!isPicked(person.id)) {
         onChange([...selected, person]);
+        if (!result && p.isPlaceholder) {
+          say(`Save your changes to add ${person.name} and send an email.`);
+        }
       }
       setQuery('');
-      if (
-        result?.result === 'invited' ||
-        (!result && 'isNew' in p && p.isNew)
-      ) {
+      if (result?.result === 'invited') {
         say(`${person.name} is invited. They’ll get an email.`);
       }
       people.reload();

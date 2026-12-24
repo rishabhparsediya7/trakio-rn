@@ -6,6 +6,8 @@ import friendsApi from '../src/services/friendsApi';
 import groupApi from '../src/services/groupApi';
 import peopleApi from '../src/services/peopleApi';
 
+const mockSnack = jest.fn();
+
 jest.mock('../src/utils/socket', () => ({on: jest.fn(), off: jest.fn()}));
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (effect: () => void) =>
@@ -52,7 +54,7 @@ jest.mock('../src/ui', () => ({
   Loading: 'Loading',
   Empty: 'Empty',
   Confetti: 'Confetti',
-  useSnack: () => jest.fn(),
+  useSnack: () => mockSnack,
   groupIcon: () => '',
   groupShape: () => '',
 }));
@@ -145,6 +147,41 @@ test('group member selection remains independent of friendship', async () => {
   await pressRow('aman');
   expect(onChange.mock.calls[0][0][0].id).toBe('aman');
   expect(friendsApi.sendRequest).not.toHaveBeenCalled();
+});
+
+test('selecting an unregistered group contact explains that email follows save', async () => {
+  const email = 'neha@example.invalid';
+  const onChange = jest.fn();
+  jest.mocked(peopleApi.invite).mockResolvedValue({
+    id: 'neha',
+    firstName: 'Neha',
+    lastName: '',
+    email,
+    isPlaceholder: true,
+    profilePicture: null,
+    isNew: true,
+  });
+  await render(<PeoplePicker selected={[]} onChange={onChange} />);
+  act(() => view.root.findByProps({value: ''}).props.onChangeText(email));
+  const action = view.root
+    .findAllByType('Tap' as any)
+    .find(row =>
+      row
+        .findAllByType('T' as any)
+        .some(label =>
+          React.Children.toArray(label.props.children).includes(email),
+        ),
+    );
+  expect(action).toBeDefined();
+  await act(async () => action!.props.onPress());
+  expect(peopleApi.invite).toHaveBeenCalledWith(email);
+  expect(friendsApi.invite).not.toHaveBeenCalled();
+  expect(onChange).toHaveBeenCalledWith([
+    expect.objectContaining({id: 'neha'}),
+  ]);
+  expect(mockSnack).toHaveBeenCalledWith(
+    'Save your changes to add Neha and send an email.',
+  );
 });
 
 test('Friends keeps group connections and invites require review before accepting', async () => {
