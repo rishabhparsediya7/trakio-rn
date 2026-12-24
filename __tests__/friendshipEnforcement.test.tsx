@@ -6,6 +6,7 @@ import friendsApi from '../src/services/friendsApi';
 import groupApi from '../src/services/groupApi';
 import peopleApi from '../src/services/peopleApi';
 
+jest.mock('../src/utils/socket', () => ({on: jest.fn(), off: jest.fn()}));
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (effect: () => void) =>
     require('react').useEffect(effect, [effect]),

@@ -3,6 +3,7 @@ import {View} from 'react-native';
 import {useLoad} from '../../hooks/useLoad';
 import {useTokens} from '../../providers/ThemeContext';
 import friendsApi, {FriendBalance} from '../../services/friendsApi';
+import socket from '../../utils/socket';
 import {
   Avatar,
   Burst,
@@ -49,6 +50,18 @@ const Friends = () => {
   };
 
   const act = useFriendActions(reload);
+  const refreshPeople = people.reload,
+    refreshRequests = requests.reload;
+  useEffect(() => {
+    const refresh = () => {
+      refreshPeople();
+      refreshRequests();
+    };
+    socket.on('relationships_changed', refresh);
+    return () => {
+      socket.off('relationships_changed', refresh);
+    };
+  }, [refreshPeople, refreshRequests]);
 
   // Confetti from the friend's picture, once you two are even. It waits for the
   // fresh list, because settling moves them to another row.

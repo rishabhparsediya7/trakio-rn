@@ -1,4 +1,5 @@
-import React, {useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
+import socket from '../../utils/socket';
 import {useNavigation} from '@react-navigation/native';
 import type {BottomTabNavigationProp} from '@react-navigation/bottom-tabs';
 import type {TabStackParamList} from '../../navigators/MainTabs';
@@ -73,6 +74,14 @@ const Home = () => {
   const [open, setOpen] = useState<SheetPerson | null>(null);
 
   const people = useLoad(() => friendsApi.getPeople());
+  const refreshPeople = people.reload;
+  useEffect(() => {
+    const refresh = () => refreshPeople();
+    socket.on('relationships_changed', refresh);
+    return () => {
+      socket.off('relationships_changed', refresh);
+    };
+  }, [refreshPeople]);
   // Nothing split yet means a new account: show how to start instead.
   const first = useLoad(async () => {
     const res = await splitApi.getEntries({limit: 1});
