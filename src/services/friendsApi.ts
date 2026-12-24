@@ -25,6 +25,28 @@ export interface FriendBalance {
   lastMessageTime: string | null;
 }
 
+export interface RelationshipStatus {
+  friendId: string;
+  isPlaceholder: boolean;
+  isFriend: boolean;
+  relation: Relation;
+  blockedByMe: boolean;
+  available: boolean;
+  balance: number;
+  parts: FriendBalance['parts'];
+  hasOutstandingBalance: boolean;
+  groups: {id: string; name: string}[];
+  canUnfriend: boolean;
+  canBlock: boolean;
+}
+
+export interface BlockedPerson {
+  id: string;
+  name: string;
+  profilePicture: string | null;
+  createdAt: string;
+}
+
 export interface BalanceSummary {
   youOwe: number;
   youAreOwed: number;
@@ -71,6 +93,14 @@ export interface Suggestion {
 }
 
 const friendsApi = {
+  relationship: async (friendId: string) =>
+    (await api.get(`/api/friends/${friendId}/relationship`)).data
+      .data as RelationshipStatus,
+  blocked: async () =>
+    (await api.get('/api/friends/blocked')).data.data as BlockedPerson[],
+  unfriend: (friendId: string) => api.post('/api/friends/unfriend', {friendId}),
+  block: (friendId: string) => api.post('/api/friends/block', {friendId}),
+  unblock: (friendId: string) => api.post('/api/friends/unblock', {friendId}),
   /** Friends, invited people and anyone with an open balance. */
   getPeople: async () => {
     const response = await api.get('/api/friends');

@@ -2,6 +2,8 @@ import React, {useEffect, useState} from 'react';
 import {View} from 'react-native';
 import {errorText} from '../../hooks/useLoad';
 import {useTokens} from '../../providers/ThemeContext';
+import {useAuthorizeNavigation} from '../../navigators/navigators';
+import {RelationshipActions, useRelationship} from './RelationshipActions';
 import friendsApi, {Relation, Suggestion} from '../../services/friendsApi';
 import peopleApi, {FoundPerson} from '../../services/peopleApi';
 import {
@@ -13,6 +15,7 @@ import {
   SearchField,
   Sheet,
   T,
+  Tap,
   cookiePath,
   useSnack,
 } from '../../ui';
@@ -82,6 +85,9 @@ export const AddFriendSheet = ({
 }) => {
   const t = useTokens();
   const say = useSnack();
+  const nav = useAuthorizeNavigation();
+  const [managing, setManaging] = useState<Row | null>(null);
+  const relationship = useRelationship(visible ? managing?.id : undefined);
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<FoundPerson[] | null>(null);
   const [suggested, setSuggested] = useState<Suggestion[]>([]);
@@ -100,6 +106,7 @@ export const AddFriendSheet = ({
   useEffect(() => {
     if (!visible) {
       setQuery('');
+      setManaging(null);
       setFound(null);
       return;
     }
@@ -178,14 +185,17 @@ export const AddFriendSheet = ({
             fill={t.surface2}
             ink={t.text}
           />
-          <View style={{flex: 1, minWidth: 0}}>
+          <Tap
+            style={{flex: 1, minWidth: 0}}
+            accessibilityLabel={`Manage ${row.name}`}
+            onPress={() => setManaging(row)}>
             <T v="bodySemi" numberOfLines={1}>
               {row.name}
             </T>
             <T v="label" color={t.muted} numberOfLines={1}>
               {row.sub}
             </T>
-          </View>
+          </Tap>
           {action(row)}
         </View>
       ))}
@@ -199,6 +209,48 @@ export const AddFriendSheet = ({
     isEmail(q) &&
     found !== null &&
     !found.some(p => p.email?.toLowerCase() === q.toLowerCase());
+
+  if (managing)
+    return (
+      <Sheet
+        visible={visible}
+        onClose={() => setManaging(null)}
+        label={managing.name}>
+        <T v="h2">{managing.name}</T>
+        <RelationshipActions
+          name={managing.first}
+          relationship={relationship}
+          onChanged={() => {
+            setManaging(null);
+            changed();
+          }}
+          onGroup={id => {
+            setManaging(null);
+            onClose();
+            nav.navigate('Group', {groupId: id});
+          }}
+        />
+        <Button
+          label="View shared history"
+          tone="plain"
+          onPress={() => {
+            const person = managing;
+            setManaging(null);
+            onClose();
+            nav.navigate('FriendChat', {
+              id: person.id,
+              name: person.name,
+              photo: person.photo,
+            });
+          }}
+        />
+        <Button
+          label="Back to search"
+          tone="plain"
+          onPress={() => setManaging(null)}
+        />
+      </Sheet>
+    );
 
   return (
     <Sheet visible={visible} onClose={onClose} label="Add a friend">
@@ -263,6 +315,11 @@ export const AddFriendSheet = ({
           ) : (
             <View style={{alignItems: 'center'}}>{action(rows[0])}</View>
           )}
+          <Button
+            label="Manage relationship"
+            tone="plain"
+            onPress={() => setManaging(rows[0])}
+          />
         </View>
       ) : searching && rows.length > 0 ? (
         list(rows.slice(0, 4))
