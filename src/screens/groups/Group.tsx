@@ -33,6 +33,7 @@ import {
   monthKey,
   monthName,
   rupees,
+  shortDate,
 } from '../../ui';
 import {look} from '../shared/look';
 import {PersonSheet, SheetPerson} from '../shared/PersonSheet';
@@ -256,6 +257,8 @@ const Group = () => {
       name: other?.name ?? 'Someone',
       photo: other?.profilePicture,
       isPlaceholder: other?.isPlaceholder,
+      relation: other?.relation ?? null,
+      isFriend: other?.relation === 'friend',
       parts: amount ? [{groupId, groupName: g.name, amount}] : [],
     };
   };
@@ -296,7 +299,8 @@ const Group = () => {
 
   const nMax = Math.max(1, ...g.members.map(m => Math.abs(m.net)));
   // A group with nothing in it yet gets a next step instead of an empty list.
-  const fresh = !!entries.data && entries.data.length === 0 && !search;
+  const fresh =
+    !g.leftAt && !!entries.data && entries.data.length === 0 && !search;
   const alone = g.members.filter(m => m.isMember).length <= 1;
   const L = look(t, net);
   const list = [...(entries.data ?? []), ...more];
@@ -318,7 +322,20 @@ const Group = () => {
           />
         }
       />
-      {!chat ? (
+      {g.leftAt ? (
+        <View
+          style={{
+            backgroundColor: t.surface2,
+            padding: 16,
+            borderRadius: 20,
+            gap: 4,
+          }}>
+          <T v="bodySemi">You left on {shortDate(g.leftAt)}</T>
+          <T v="label" color={t.muted}>
+            Read-only history through the day you left.
+          </T>
+        </View>
+      ) : !chat ? (
         <>
           <View>
             <T v="body" color={t.muted}>
@@ -413,7 +430,12 @@ const Group = () => {
       <Screen scroll={false} bottomSpace={0}>
         {top}
         <View style={{flex: 1, marginHorizontal: -20}}>
-          <GroupChat groupId={groupId} groupName={g.name} isEmbedded />
+          <GroupChat
+            readOnly={!!g.leftAt}
+            groupId={groupId}
+            groupName={g.name}
+            isEmbedded
+          />
         </View>
       </Screen>
     );
@@ -440,21 +462,23 @@ const Group = () => {
         entries.reload();
       }}
       footer={
-        <ButtonRow>
-          <Button
-            label="Settle up"
-            tone={myDebts.length ? 'owe' : 'plain'}
-            disabled={!myDebts.length}
-            onPress={settleUp}
-            lift
-          />
-          <Button
-            label="Split"
-            icon="plus"
-            onPress={() => nav.navigate('NewSplit', {groupId})}
-            lift
-          />
-        </ButtonRow>
+        g.leftAt ? undefined : (
+          <ButtonRow>
+            <Button
+              label="Settle up"
+              tone={myDebts.length ? 'owe' : 'plain'}
+              disabled={!myDebts.length}
+              onPress={settleUp}
+              lift
+            />
+            <Button
+              label="Split"
+              icon="plus"
+              onPress={() => nav.navigate('NewSplit', {groupId})}
+              lift
+            />
+          </ButtonRow>
+        )
       }>
       {top}
 
@@ -566,7 +590,8 @@ const Group = () => {
         <>
           <Card>
             {g.debts.map((d, i) => {
-              const mine = d.from === user.userId || d.to === user.userId;
+              const mine =
+                !g.leftAt && (d.from === user.userId || d.to === user.userId);
               const DL = look(
                 t,
                 d.to === user.userId ? 1 : d.from === user.userId ? -1 : 0,
@@ -620,7 +645,9 @@ const Group = () => {
                   <View style={{flex: 1}}>
                     <T v="bodySemi">{text}</T>
                     <T v="label" color={t.muted}>
-                      {d.from === user.userId
+                      {g.leftAt
+                        ? 'When you left'
+                        : d.from === user.userId
                         ? 'Settle'
                         : d.to === user.userId
                         ? 'Remind or mark paid'
@@ -635,18 +662,20 @@ const Group = () => {
             })}
             {g.debts.length === 0 ? <Empty title="All even" /> : null}
           </Card>
-          <Card>
-            <SettingRow
-              title="Simplify debts"
-              hint={
-                g.paymentsNeeded.direct > g.paymentsNeeded.simplified
-                  ? `${g.paymentsNeeded.direct} payments become ${g.paymentsNeeded.simplified}`
-                  : 'Fewest payments to get even'
-              }
-              toggle={g.simplifyDebts}
-              onPress={toggleSimplify}
-            />
-          </Card>
+          {!g.leftAt && (
+            <Card>
+              <SettingRow
+                title="Simplify debts"
+                hint={
+                  g.paymentsNeeded.direct > g.paymentsNeeded.simplified
+                    ? `${g.paymentsNeeded.direct} payments become ${g.paymentsNeeded.simplified}`
+                    : 'Fewest payments to get even'
+                }
+                toggle={g.simplifyDebts}
+                onPress={toggleSimplify}
+              />
+            </Card>
+          )}
         </>
       ) : null}
 
@@ -772,7 +801,7 @@ const Group = () => {
       ) : null}
 
       <PersonSheet
-        person={open}
+        person={g.leftAt ? null : open}
         groupId={groupId}
         onClose={() => setOpen(null)}
         onChanged={reload}

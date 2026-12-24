@@ -57,7 +57,7 @@ function route(d: Record<string, string>) {
   ) {
     nav.navigate('FriendChat', {id: d.senderId});
   } else if (d.type?.startsWith('expense_')) {
-    // A deleted expense has no page; its entry is in Activity.
+    // Older notifications have no stable expense ID.
     nav.navigate('Tabs', {screen: 'Activity'});
   }
 }

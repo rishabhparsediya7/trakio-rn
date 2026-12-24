@@ -1,4 +1,4 @@
-import React, {useState, useCallback, useRef, useEffect} from 'react';
+import React, {useState, useCallback, useRef} from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -20,40 +20,37 @@ import {toDate} from '../../ui/format';
 import groupApi, {GroupMessage} from '../../services/groupApi';
 import {useViewingChat} from '../../hooks/useViewingChat';
 import socket from '../../utils/socket';
-import {
-  useRoute,
-  useFocusEffect,
-  useNavigation,
-} from '@react-navigation/native';
+import {useRoute, useFocusEffect} from '@react-navigation/native';
 
 interface GroupChatProps {
   groupId?: string;
   groupName?: string;
   isEmbedded?: boolean;
+  readOnly?: boolean;
 }
 
 const GroupChat = ({
   groupId: propsGroupId,
   groupName: propsGroupName,
   isEmbedded = false,
+  readOnly = false,
 }: GroupChatProps) => {
   const {theme} = useTheme();
   const colors = theme === 'dark' ? darkTheme : lightTheme;
   const route = useRoute<any>();
-  const navigation = useNavigation<any>();
   const {user: authUser} = useAuth();
 
   const groupId = propsGroupId || route.params?.groupId;
-  useViewingChat(groupId ? `group:${groupId}` : null);
+  useViewingChat(!readOnly && groupId ? `group:${groupId}` : null);
   const groupName = propsGroupName || route.params?.groupName || 'Group Chat';
 
   const [messages, setMessages] = useState<GroupMessage[]>([]);
   const [messageText, setMessageText] = useState('');
   const [loading, setLoading] = useState(true);
-  const [isPremium, setIsPremium] = useState(false); // TODO: pull from auth context
+  const isPremium = false; // TODO: pull from auth context
   const flatListRef = useRef<FlatList>(null);
 
-  const fetchMessages = async () => {
+  const fetchMessages = useCallback(async () => {
     if (!groupId) return;
     try {
       const res = await groupApi.getGroupMessages(groupId);
@@ -65,12 +62,15 @@ const GroupChat = ({
     } finally {
       setLoading(false);
     }
-  };
+  }, [groupId]);
 
   useFocusEffect(
     useCallback(() => {
       if (!groupId) return;
       fetchMessages();
+      if (readOnly) {
+        return;
+      }
 
       // Join group room
       socket.emit('join-group', groupId);
@@ -90,11 +90,11 @@ const GroupChat = ({
         socket.off('receive-group-message', handleNewMessage);
         socket.off('connect', fetchMessages);
       };
-    }, [groupId]),
+    }, [groupId, readOnly, fetchMessages]),
   );
 
   const sendMessage = () => {
-    if (!messageText.trim() || !groupId) return;
+    if (readOnly || !messageText.trim() || !groupId) return;
 
     socket.emit('send-group-message', {
       groupId,
@@ -318,53 +318,55 @@ const GroupChat = ({
       />
 
       {/* Chat Input — Premium-gated */}
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={isEmbedded ? 100 : 0}>
-        <PremiumGate
-          isPremium={isPremium}
-          colors={colors}
-          featureName="Group Chat">
-          <View
-            style={[
-              styles.inputBar,
-              {
-                backgroundColor: colors.surface,
-                borderTopColor: colors.border,
-              },
-            ]}>
-            <TextInput
+      {!readOnly && (
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          keyboardVerticalOffset={isEmbedded ? 100 : 0}>
+          <PremiumGate
+            isPremium={isPremium}
+            colors={colors}
+            featureName="Group Chat">
+            <View
               style={[
-                styles.chatInput,
+                styles.inputBar,
                 {
-                  backgroundColor: colors.inputBackground,
-                  color: colors.inputText,
-                  borderColor: colors.inputBorder,
+                  backgroundColor: colors.surface,
+                  borderTopColor: colors.border,
                 },
-              ]}
-              placeholder="Type a message..."
-              placeholderTextColor={colors.placeholder}
-              value={messageText}
-              onChangeText={setMessageText}
-              multiline
-              maxLength={1000}
-            />
-            <TouchableOpacity
-              style={[
-                styles.sendBtn,
-                {
-                  backgroundColor: messageText.trim()
-                    ? colors.primary
-                    : colors.primary + '40',
-                },
-              ]}
-              onPress={sendMessage}
-              disabled={!messageText.trim()}>
-              <Icon name="send" size={20} color="#FFFFFF" />
-            </TouchableOpacity>
-          </View>
-        </PremiumGate>
-      </KeyboardAvoidingView>
+              ]}>
+              <TextInput
+                style={[
+                  styles.chatInput,
+                  {
+                    backgroundColor: colors.inputBackground,
+                    color: colors.inputText,
+                    borderColor: colors.inputBorder,
+                  },
+                ]}
+                placeholder="Type a message..."
+                placeholderTextColor={colors.placeholder}
+                value={messageText}
+                onChangeText={setMessageText}
+                multiline
+                maxLength={1000}
+              />
+              <TouchableOpacity
+                style={[
+                  styles.sendBtn,
+                  {
+                    backgroundColor: messageText.trim()
+                      ? colors.primary
+                      : colors.primary + '40',
+                  },
+                ]}
+                onPress={sendMessage}
+                disabled={!messageText.trim()}>
+                <Icon name="send" size={20} color="#FFFFFF" />
+              </TouchableOpacity>
+            </View>
+          </PremiumGate>
+        </KeyboardAvoidingView>
+      )}
     </View>
   );
 };

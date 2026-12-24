@@ -14,9 +14,10 @@ import EditExpense from '../screens/money/EditExpense';
 import Money from '../screens/money/Money';
 import MoneyCategory from '../screens/money/MoneyCategory';
 import Profile from '../screens/profile/Profile';
+import BlockedUsers from '../screens/profile/BlockedUsers';
 import ExpenseDetail from '../screens/split/ExpenseDetail';
 import SplitFlow from '../screens/split/SplitFlow';
-import {Spend} from '../services/moneyApi';
+import {Period, Spend} from '../services/moneyApi';
 import {Entry} from '../services/splitApi';
 import MainTabs from './MainTabs';
 
@@ -40,15 +41,16 @@ export type AuthorizeNavigationStackList = {
   /** An expense by id, or a payment passed whole (payments have no page of their own on the server). */
   ExpenseDetail: {splitId: string} | {payment: Entry};
   Profile: undefined;
+  BlockedUsers: undefined;
   Money: {tab?: 'over' | 'list' | 'report'} | undefined;
   /** One category in My money; also where a budget reminder leads. */
-  MoneyCategory: {categoryId: number};
+  MoneyCategory: {categoryId: number; period?: Period};
   /** A personal expense, from the list in My money. */
   EditExpense: {spend: Spend};
   /** Everything with one person: splits, payments and messages, as a chat. */
   FriendChat: {id: string; name?: string; photo?: string | null};
   UpdatePassword: undefined;
-  ExportData: undefined;
+  ExportData: Period | undefined;
   QuickAddExpense: undefined;
 };
 
@@ -103,6 +105,7 @@ const AuthorizeNavigation = () => {
           component={EditExpense}
           options={{animation: 'slide_from_bottom'}}
         />
+        <Stack.Screen name="BlockedUsers" component={BlockedUsers} />
         <Stack.Screen name="FriendChat" component={FriendChatScreen} />
         <Stack.Screen name="UpdatePassword" component={UpdatePassword} />
         <Stack.Screen name="ExportData" component={ExportData} />

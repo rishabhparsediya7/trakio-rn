@@ -7,7 +7,6 @@ import groupApi, {GroupListItem} from '../../services/groupApi';
 import {
   Avatar,
   Cookie,
-  Empty,
   Header,
   Icon,
   IconButton,
@@ -83,9 +82,11 @@ const Groups = () => {
   const [template, setTemplate] = useState<{name: string; type: string} | null>(
     null,
   );
-  const groups = useLoad(() => groupApi.list());
+  const groups = useLoad(() => groupApi.list({includeLeft: true}));
 
-  const list = groups.data ?? [];
+  const all = groups.data ?? [];
+  const list = all.filter(g => !g.leftAt);
+  const left = all.filter(g => g.leftAt);
   const openGroups = list.filter(
     g => g.balanceSummary.net !== 0 || !g.isSettled || !g.lastEntry,
   );
@@ -132,7 +133,7 @@ const Groups = () => {
       ) : null}
 
       {!groups.data ? <Loading /> : null}
-      {groups.data && list.length === 0 ? (
+      {groups.data && all.length === 0 ? (
         <>
           <T v="body" color={t.muted}>
             Keep a trip, a home or a team’s bills in one place. Start from one
@@ -263,36 +264,55 @@ const Groups = () => {
         );
       })}
 
-      {done.length > 0 ? (
-        <>
-          <SectionLabel>Settled</SectionLabel>
-          {done.map(g => (
-            <Tap
-              key={g.id}
-              scaleTo={0.97}
-              onPress={() => nav.navigate('Group', {groupId: g.id})}
-              style={{
-                height: 80,
-                paddingHorizontal: 20,
-                borderRadius: 28,
-                backgroundColor: t.surface,
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 14,
-              }}>
-              <View style={{flex: 1, minWidth: 0}}>
-                <T v="h3" numberOfLines={1}>
-                  {g.name}
-                </T>
-                <T v="label" color={t.muted} numberOfLines={1}>
-                  {lastLine(g)}
-                </T>
-              </View>
-              <Faces g={g} ring={t.surface} />
-            </Tap>
-          ))}
-        </>
-      ) : null}
+      {[
+        {title: 'Settled', items: done},
+        {title: 'Left', items: left},
+      ].map(({title, items}) =>
+        items.length > 0 ? (
+          <React.Fragment key={title}>
+            <SectionLabel>{title}</SectionLabel>
+            {items.map(g => (
+              <Tap
+                key={g.id}
+                scaleTo={0.97}
+                onPress={() => nav.navigate('Group', {groupId: g.id})}
+                style={{
+                  height: 80,
+                  paddingHorizontal: 20,
+                  borderRadius: 28,
+                  backgroundColor: t.surface,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 14,
+                }}>
+                <View style={{flex: 1, minWidth: 0}}>
+                  <T v="h3" numberOfLines={1}>
+                    {g.name}
+                  </T>
+                  <T v="label" color={t.muted} numberOfLines={1}>
+                    {g.leftAt ? `Left on ${shortDate(g.leftAt)}` : lastLine(g)}
+                  </T>
+                </View>
+                {g.leftAt ? (
+                  <View
+                    style={{
+                      backgroundColor: t.surface2,
+                      paddingHorizontal: 12,
+                      paddingVertical: 6,
+                      borderRadius: 16,
+                    }}>
+                    <T v="labelSemi" color={t.muted}>
+                      Read only
+                    </T>
+                  </View>
+                ) : (
+                  <Faces g={g} ring={t.surface} />
+                )}
+              </Tap>
+            ))}
+          </React.Fragment>
+        ) : null,
+      )}
 
       <NewGroupSheet
         visible={creating || !!template}

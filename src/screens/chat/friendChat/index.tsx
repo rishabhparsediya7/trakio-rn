@@ -41,6 +41,7 @@ import {
 import {getChatDateLabel} from '../../../utils/dates';
 import socket from '../../../utils/socket';
 import {PersonSheet} from '../../shared/PersonSheet';
+import {useRelationship} from '../../shared/RelationshipActions';
 import {useFriendActions} from '../../shared/friendActions';
 import {look} from '../../shared/look';
 import {
@@ -93,15 +94,33 @@ const FriendChat = () => {
   useViewingChat(`friend:${id}`);
 
   const people = useLoad(() => friendsApi.getPeople(), []);
-  const friendship = useFriendActions(() => people.reload());
+  const relationship = useRelationship(id);
+  const state = relationship.data;
+  const friendship = useFriendActions(() => {
+    people.reload();
+    relationship.reload();
+  });
+  const refreshPeople = people.reload;
+  useEffect(() => {
+    const refresh = () => refreshPeople();
+    socket.on('relationships_changed', refresh);
+    return () => {
+      socket.off('relationships_changed', refresh);
+    };
+  }, [refreshPeople]);
   const person = people.data?.people.find(p => p.friendId === id);
   const name = person?.name ?? params.name ?? '';
   const first = firstName(name || 'them');
   const photo = person?.image ?? params.photo ?? null;
-  const balance = person?.balance ?? 0;
+  const balance = state?.balance ?? person?.balance ?? 0;
+  const relation = state ? state.relation : person?.relation;
+  const isFriend = state ? state.isFriend : !!person?.isFriend;
+  const isPlaceholder = state ? state.isPlaceholder : !!person?.isPlaceholder;
+  const available = state?.available !== false;
   const L = look(t, balance);
   // Messages are end-to-end encrypted, so they need someone who has joined.
-  const canMessage = !!person && person.isFriend && !person.isPlaceholder;
+  const canMessage = isFriend && available && !isPlaceholder;
+  const canReadMessages = !!(state || person) && !isPlaceholder;
 
   // Splits and payments with them, newest first, a page at a time.
   const [olderEntries, setOlderEntries] = useState<Entry[]>([]);
@@ -121,13 +140,14 @@ const FriendChat = () => {
   const [loadingOlder, setLoadingOlder] = useState(false);
 
   const [draft, setDraft] = useState('');
+  const [sending, setSending] = useState(false);
   const [sheet, setSheet] = useState(false);
   const [reminded, setReminded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [keyboard, setKeyboard] = useState(false);
 
   useEffect(() => {
-    if (!canMessage) {
+    if (!canReadMessages) {
       return;
     }
     let live = true;
@@ -147,7 +167,7 @@ const FriendChat = () => {
       live = false;
       socket.off('connect', load);
     };
-  }, [id, canMessage, setMessages]);
+  }, [id, canReadMessages, setMessages]);
 
   useEffect(() => {
     if (!canMessage || !me) {
@@ -296,27 +316,32 @@ const FriendChat = () => {
   const reload = () => {
     people.reload();
     latest.reload();
+    relationship.reload();
   };
 
   const send = async () => {
     const text = draft.trim();
-    if (!text || !me) {
+    if (!text || !me || !canMessage || sending) {
       return;
     }
-    setDraft('');
-    addMessage(id, {
-      id: Date.now(),
-      message: text,
-      nonce: '',
-      receiver_id: id,
-      sender_id: me,
-      sent_at: new Date().toISOString(),
-      plaintext: text,
-    });
+    setSending(true);
     try {
       await sendEncryptedMessage(me, id, text);
-    } catch {
-      say('Could not send the message');
+      setDraft(current => (current.trim() === text ? '' : current));
+      addMessage(id, {
+        id: Date.now(),
+        message: text,
+        nonce: '',
+        receiver_id: id,
+        sender_id: me,
+        sent_at: new Date().toISOString(),
+        plaintext: text,
+      });
+    } catch (e) {
+      say(e instanceof Error ? e.message : 'Could not send the message');
+      relationship.reload();
+    } finally {
+      setSending(false);
     }
   };
 
@@ -336,8 +361,15 @@ const FriendChat = () => {
     }
   };
 
-  const split = (note?: string, kind?: string) =>
+  const canSplit =
+    available && (isFriend || (isPlaceholder && relation === 'sent'));
+  const split = (note?: string, kind?: string) => {
+    if (!canSplit) {
+      say('Add them as a friend before splitting directly');
+      return;
+    }
     nav.navigate('NewSplit', {friendIds: [id], note, kind});
+  };
 
   const open = (e: Entry) =>
     nav.navigate(
@@ -381,7 +413,7 @@ const FriendChat = () => {
         <Tap
           scaleTo={0.98}
           accessibilityLabel={`${name}, ${status}. Open the balance`}
-          disabled={!person}
+          disabled={!person && !state}
           onPress={() => setSheet(true)}
           style={{
             flex: 1,
@@ -525,6 +557,7 @@ const FriendChat = () => {
         <ButtonRow>
           <Button
             label="Split"
+            disabled={!canSplit}
             icon="plus"
             height={52}
             onPress={() => split()}
@@ -573,7 +606,7 @@ const FriendChat = () => {
             />
             <Tap
               accessibilityLabel="Send"
-              disabled={!draft.trim()}
+              disabled={!draft.trim() || sending}
               onPress={send}
               style={{
                 width: 52,
@@ -591,11 +624,17 @@ const FriendChat = () => {
               />
             </Tap>
           </View>
-        ) : person?.isPlaceholder ? (
+        ) : !available ? (
           <T v="label" color={t.muted} style={{textAlign: 'center'}}>
-            {first} hasn't joined yet. You can still split with them.
+            {state?.blockedByMe
+              ? 'Blocked'
+              : 'Direct interactions are unavailable.'}
           </T>
-        ) : person ? (
+        ) : isPlaceholder ? (
+          <T v="label" color={t.muted} style={{textAlign: 'center'}}>
+            {first} hasn't joined yet. Invite them to record direct expenses.
+          </T>
+        ) : state || person ? (
           <View
             style={{
               padding: 12,
@@ -607,26 +646,26 @@ const FriendChat = () => {
               gap: 12,
             }}>
             <Icon
-              name={person.relation === 'sent' ? 'clock' : 'chat'}
+              name={relation === 'sent' ? 'clock' : 'chat'}
               color={t.muted}
               size={22}
               weight={2.2}
             />
             <T v="label" color={t.muted} style={{flex: 1}}>
-              {person.relation === 'sent'
+              {relation === 'sent'
                 ? `Request sent. Messages open once ${first} says yes.`
-                : person.relation === 'received'
+                : relation === 'received'
                 ? `${first} wants to be friends. Say yes to message here.`
                 : `Add ${first} as a friend to send messages`}
             </T>
-            {person.relation === 'sent' ? (
+            {relation === 'sent' ? (
               <SmallButton
                 label="Cancel"
                 tone="outline"
                 loading={friendship.busy === id}
                 onPress={() => friendship.cancel(id, first)}
               />
-            ) : person.relation === 'received' ? (
+            ) : relation === 'received' ? (
               <SmallButton
                 label="Accept"
                 tone="brand"
@@ -647,15 +686,15 @@ const FriendChat = () => {
 
       <PersonSheet
         person={
-          sheet && person
+          sheet && (person || state)
             ? {
                 id,
-                name,
+                name: name || 'Person',
                 photo,
-                isFriend: person.isFriend,
-                isPlaceholder: person.isPlaceholder,
-                relation: person.relation,
-                parts: person.parts,
+                isFriend,
+                isPlaceholder,
+                relation: relation ?? null,
+                parts: state?.parts ?? person?.parts ?? [],
               }
             : null
         }

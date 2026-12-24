@@ -20,6 +20,7 @@ import {
   useSnack,
 } from '../../ui';
 import {DoneChip, useFriendActions} from './friendActions';
+import {RelationshipActions, useRelationship} from './RelationshipActions';
 import {look} from './look';
 
 export interface SheetPerson {
@@ -63,7 +64,11 @@ export const PersonSheet = ({
   const [reminded, setReminded] = useState<Record<string, boolean>>({});
   // What you just did here, until the list behind the sheet reloads.
   const [asked, setAsked] = useState<Record<string, Relation>>({});
-  const friendship = useFriendActions(onChanged);
+  const relationship = useRelationship(person?.id);
+  const friendship = useFriendActions(() => {
+    relationship.reload();
+    onChanged();
+  });
 
   if (!person) {
     return (
@@ -73,9 +78,10 @@ export const PersonSheet = ({
     );
   }
 
+  const allParts = relationship.data?.parts ?? person.parts;
   const parts = groupId
-    ? person.parts.filter(p => p.groupId === groupId)
-    : person.parts;
+    ? allParts.filter(p => p.groupId === groupId)
+    : allParts;
   const balance =
     Math.round(parts.reduce((sum, p) => sum + p.amount * 100, 0)) / 100;
   const L = look(t, balance);
@@ -138,17 +144,29 @@ export const PersonSheet = ({
     });
   };
 
-  const relation =
-    person.id in asked ? asked[person.id] : person.relation ?? null;
+  const state = relationship.data;
+  const relation = state
+    ? state.relation
+    : person.id in asked
+    ? asked[person.id]
+    : person.relation ?? null;
+  const isFriend = state ? state.isFriend : person.isFriend;
+  const available = state?.available !== false;
   const showFriendship =
-    person.relation !== undefined && !person.isFriend && relation !== 'friend';
+    available &&
+    (state !== null || person.relation !== undefined) &&
+    !isFriend &&
+    relation !== 'friend';
   const together = person.parts.find(p => p.groupName)?.groupName;
   const friendshipText =
     relation === 'received'
       ? {title: `${name} wants to be friends`, hint: 'Say yes to message here'}
       : relation === 'sent'
       ? person.isPlaceholder
-        ? {title: 'Invited', hint: 'Friends as soon as they join'}
+        ? {
+            title: 'Invited',
+            hint: 'They can review the invitation after joining',
+          }
         : {title: 'Request sent', hint: `Waiting on ${name}`}
       : person.isPlaceholder
       ? {title: 'Not on Trakio yet', hint: 'Invite them by email'}
@@ -309,7 +327,7 @@ export const PersonSheet = ({
           <Button
             label={reminded[person.id] ? 'Reminded' : 'Remind'}
             tone={reminded[person.id] ? 'plain' : 'brand'}
-            disabled={reminded[person.id] || busy}
+            disabled={!available || reminded[person.id] || busy}
             onPress={remind}
           />
           <Button
@@ -319,15 +337,39 @@ export const PersonSheet = ({
             loading={busy}
           />
         </ButtonRow>
-      ) : (
+      ) : parts.some(p => p.amount !== 0) ? (
+        <Button
+          label="Clear offsetting balances"
+          loading={busy}
+          onPress={settle}
+        />
+      ) : groupId ||
+        isFriend ||
+        relation === 'friend' ||
+        (available && person.isPlaceholder && relation === 'sent') ? (
         <Button
           label="Start a split"
           onPress={() => {
             onClose();
-            nav.navigate('NewSplit', {friendIds: [person.id]});
+            nav.navigate(
+              'NewSplit',
+              groupId ? {groupId} : {friendIds: [person.id]},
+            );
           }}
         />
-      )}
+      ) : null}
+      <RelationshipActions
+        name={name}
+        relationship={relationship}
+        onChanged={() => {
+          onClose();
+          onChanged();
+        }}
+        onGroup={id => {
+          onClose();
+          nav.navigate('Group', {groupId: id});
+        }}
+      />
     </Sheet>
   );
 };

@@ -22,13 +22,14 @@ The core loop: **add an expense → people see it (or get invited) → balances 
 | Where | What it does |
 | --- | --- |
 | **Home** | Your overall balance, the people behind it as "cookie" bubbles sized by amount, the one next thing to do (pay or remind), and a "My money" card. A new account gets a first-run screen instead. |
-| **Groups** | Your groups with your balance in each. A group has **Expenses**, **Balances** (who owes whom, with simplify debts), **Totals** and **Chat** tabs, plus settings and members. |
+| **Groups** | Your groups with your balance in each. A group has **Expenses**, **Balances** (who owes whom, with simplify debts), **Totals** and **Chat** tabs, plus settings and members. Settle your balances to leave. Groups you left stay below active groups with read-only history. In their settings, **Delete group for me** removes the group from your list and keeps your spending in My money. |
 | **Split** (the big + in the tab bar) | Amount on a keypad, what it was for, who's in (a group or people), who paid, and how: equally, exact amounts, percentages, shares or equal plus extras. Also adds a personal expense. |
-| **Friends** | Everyone you share money with, friend requests, and adding people by email. People who haven't joined yet are kept as invited placeholders, and their balance is waiting for them when they sign up. |
-| **Person sheet** | Tap anyone: your balance with them, split by group, then the one action that fits: slide to mark that you paid, remind them, or start a split. |
+| **Friends** | Everyone you share money with, friend requests, and adding people by email. People who haven't joined yet are kept as invited placeholders and review their previous expenses after signing up. |
+| **Expense history** | Open an edited split and tap Expense history to see who changed what and when. Activity opens a read-only copy of deleted splits and direct splits you were removed from. |
+| **Person sheet** | View balances by group, settle or start a split. Unfriend and Block are available once the overall balance is settled and you have no common active groups. Manage your blocks from Profile. |
 | **Chat with a friend** | Everything between you two as a chat: their splits and payments as cards on the side of whoever paid, mixed in with end-to-end encrypted messages, with Split, Settle and Remind at the bottom. |
 | **Activity** | What happened in your groups and splits, plus your inbox (friend requests, reminders), with an unread dot on the tab. |
-| **My money** | This month's budget, income and what's left; spending by category; the full list (personal and your split shares); a PDF report. A group's CSV export is in its settings. |
+| **My money** | Browse monthly budgets, income and spending with the month arrows. Expenses and category details load 25 entries at a time as you scroll. PDF exports follow the selected month. Changes to budgets and limits are available in the current month. A group's CSV export is in its settings. |
 | **Profile** | Name, photo, theme (System, Light or Dark), notifications, password, export, sign out. |
 
 Payments can be undone from the snackbar for a few seconds after you settle.
@@ -73,7 +74,7 @@ src/
   navigators/   authorizeStack (every signed-in route) and MainTabs (the floating tab bar)
   screens/
     home/ groups/ friends/ activity/ money/ profile/    The tabs and their pages
-    split/        SplitFlow (entry, picker, how), splitMath, ExpenseDetail
+    split/        SplitFlow (entry, picker, how), splitMath, ExpenseDetail, ExpenseHistorySheet
     shared/       PersonSheet, NewGroupSheet, AddFriendSheet, FirstRun, look (balance colours)
     chat/         Friend chat (history + messages) and its crypto/key services
     signin/ signup/ onboarding/ otpVerification/ forgotPassword/   Signed-out flow
@@ -114,7 +115,7 @@ The redesign was made on a design canvas first (Trakio redesign: prototype, ever
 
 ## What's next
 
-Done so far: open splitting with anyone (people not on Trakio are invited and their balance waits for them), groups with simplify debts, payments with undo, reminders, the activity feed, My money with your share of splits, and the chat history with each friend.
+Done so far: direct splitting with accepted friends and provisional splitting with invited people, who review their prior expenses after signing up, groups with simplify debts, payments with undo, reminders, the activity feed, My money with your share of splits, and the chat history with each friend.
 
 Still open, roughly in order:
 

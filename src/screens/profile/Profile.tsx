@@ -249,6 +249,11 @@ const Profile = () => {
 
       <Card>
         <SettingRow
+          title="Blocked users"
+          onPress={() => nav.navigate('BlockedUsers')}
+        />
+        <SettingRow
+          first={false}
           title="Notifications"
           hint="Splits, payments, reminders"
           toggle={notify}

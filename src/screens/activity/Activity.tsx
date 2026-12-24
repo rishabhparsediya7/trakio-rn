@@ -100,6 +100,11 @@ const Activity = () => {
           text: `${actor} edited ${m.description ?? 'an expense'}`,
           amount: m.totalAmount,
         };
+      case 'expense_removed':
+        return {
+          text: `${actor} removed you from ${m.description ?? 'a split'}`,
+          amount: undefined,
+        };
       case 'expense_deleted':
         return {
           text: `${actor} deleted ${m.description ?? 'an expense'}`,
@@ -124,8 +129,9 @@ const Activity = () => {
   };
 
   const openActivity = (a: ActivityLogItem) => {
-    if (a.splitExpenseId) {
-      nav.navigate('ExpenseDetail', {splitId: a.splitExpenseId});
+    const splitId = a.splitExpenseId ?? a.metadata?.expenseId;
+    if (splitId) {
+      nav.navigate('ExpenseDetail', {splitId});
     } else if (a.groupId) {
       nav.navigate('Group', {groupId: a.groupId});
     }

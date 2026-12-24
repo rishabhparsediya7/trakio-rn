@@ -56,11 +56,11 @@ export const useFriendActions = (onChanged: () => void) => {
         },
         'Could not send the request',
       ),
-    accept: (id: string, first: string) =>
+    accept: (id: string, first: string, reviewToken?: string) =>
       run(
         id,
         async () => {
-          await friendsApi.respond(id, 'accept');
+          await friendsApi.respond(id, 'accept', reviewToken);
           say(`You and ${first} are friends now`);
         },
         'Could not accept the request',

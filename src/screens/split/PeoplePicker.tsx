@@ -3,7 +3,7 @@ import {View} from 'react-native';
 import {errorText, useLoad} from '../../hooks/useLoad';
 import {useAuth} from '../../providers/AuthProvider';
 import {useTokens} from '../../providers/ThemeContext';
-import friendsApi from '../../services/friendsApi';
+import friendsApi, {Relation} from '../../services/friendsApi';
 import groupApi, {GroupListItem} from '../../services/groupApi';
 import peopleApi, {FoundPerson} from '../../services/peopleApi';
 import {
@@ -25,6 +25,7 @@ export interface PickPerson {
   name: string;
   photo?: string | null;
   isPlaceholder?: boolean;
+  relation?: Relation;
 }
 
 /** A person in the list, with where you know them from. */
@@ -77,6 +78,7 @@ export const PeoplePicker = ({
   const [query, setQuery] = useState('');
   const [found, setFound] = useState<FoundPerson[]>([]);
   const [inviting, setInviting] = useState(false);
+  const [asked, setAsked] = useState<Record<string, Relation>>({});
 
   const people = useLoad(() => friendsApi.getPeople());
   const groups = useLoad(() =>
@@ -105,6 +107,7 @@ export const PeoplePicker = ({
       name: p.name,
       photo: p.image,
       isPlaceholder: p.isPlaceholder,
+      relation: p.relation,
       sub: p.parts.map(x => x.groupName ?? 'Just you two').join(', '),
     }));
     const extra = found
@@ -114,6 +117,7 @@ export const PeoplePicker = ({
         name: `${f.firstName} ${f.lastName}`.trim(),
         photo: f.profilePicture,
         isPlaceholder: f.isPlaceholder,
+        relation: f.relation,
         sub: f.email ?? '',
       }));
     return [...list, ...extra];
@@ -128,6 +132,36 @@ export const PeoplePicker = ({
   );
   const isPicked = (id: string) => selected.some(p => p.id === id);
 
+  const relationOf = (p: PickPerson) =>
+    p.relation === 'friend' ? 'friend' : asked[p.id] ?? p.relation;
+  const selectable = (p: PickPerson) =>
+    !onGroup ||
+    relationOf(p) === 'friend' ||
+    (!!p.isPlaceholder && relationOf(p) === 'sent');
+  const choose = async (p: PickPerson) => {
+    if (isPicked(p.id) || selectable(p)) {
+      toggle(p);
+      return;
+    }
+    if (relationOf(p) === 'sent') {
+      say('Waiting for the friend request to be accepted');
+      return;
+    }
+    if (relationOf(p) === 'received') {
+      say('Review their request in Friends first');
+      return;
+    }
+    try {
+      const result = await friendsApi.sendRequest(p.id);
+      setAsked(a => ({...a, [p.id]: result === 'friend' ? 'friend' : 'sent'}));
+      people.reload();
+      if (result === 'invited' || result === 'friend') toggle(p);
+      else say('Friend request sent');
+    } catch (e) {
+      say(errorText(e, 'Could not send request'));
+    }
+  };
+
   const toggle = (p: PickPerson) => {
     onGroup?.(null);
     onChange(
@@ -140,13 +174,16 @@ export const PeoplePicker = ({
               name: p.name,
               photo: p.photo,
               isPlaceholder: p.isPlaceholder,
+              relation: relationOf(p),
             },
           ],
     );
   };
 
   const pickGroup = (g: GroupListItem) => {
-    if (!onGroup) {return;}
+    if (!onGroup) {
+      return;
+    }
     onChange([]);
     onGroup(group?.id === g.id ? null : g);
   };
@@ -159,17 +196,39 @@ export const PeoplePicker = ({
   const invite = async () => {
     setInviting(true);
     try {
-      const p = await peopleApi.invite(query.trim());
+      const result = onGroup ? await friendsApi.invite(query.trim()) : null;
+      const p = result?.person ?? (await peopleApi.invite(query.trim()));
+      if (result && result.result === 'sent') {
+        setAsked(a => ({...a, [p.id]: 'sent'}));
+        say('Friend request sent');
+        setQuery('');
+        people.reload();
+        return;
+      }
       const person = {
         id: p.id,
         name: `${p.firstName} ${p.lastName}`.trim(),
         photo: p.profilePicture,
         isPlaceholder: p.isPlaceholder,
+        relation:
+          result?.result === 'friend'
+            ? ('friend' as const)
+            : result?.result === 'invited'
+            ? ('sent' as const)
+            : undefined,
       };
       onGroup?.(null);
-      if (!isPicked(person.id)) {onChange([...selected, person]);}
+      if (!isPicked(person.id)) {
+        onChange([...selected, person]);
+        if (!result && p.isPlaceholder) {
+          say(`Save your changes to add ${person.name} and send an email.`);
+        }
+      }
       setQuery('');
-      if (p.isNew) {say(`${person.name} is invited. They’ll get an email.`);}
+      if (result?.result === 'invited') {
+        say(`${person.name} is invited. They’ll get an email.`);
+      }
+      people.reload();
     } catch (e) {
       say(errorText(e, 'Could not invite them'));
     } finally {
@@ -272,7 +331,7 @@ export const PeoplePicker = ({
                   key={p.id}
                   scaleTo={0.98}
                   accessibilityState={{selected: on}}
-                  onPress={() => toggle(p)}
+                  onPress={() => choose(p)}
                   style={{
                     height: 72,
                     paddingHorizontal: 18,
@@ -295,10 +354,33 @@ export const PeoplePicker = ({
                       {p.name}
                     </T>
                     <T v="label" color={t.muted} numberOfLines={1}>
-                      {p.sub || (p.isPlaceholder ? 'Invited' : 'Friend')}
+                      {onGroup
+                        ? relationOf(p) === 'friend'
+                          ? 'Friend'
+                          : p.isPlaceholder && relationOf(p) === 'sent'
+                          ? 'Invited'
+                          : relationOf(p) === 'sent'
+                          ? 'Requested'
+                          : relationOf(p) === 'received'
+                          ? 'Request received'
+                          : p.sub || 'Not friends yet'
+                        : p.sub ||
+                          (p.isPlaceholder ? 'Invited' : 'Group member')}
                     </T>
                   </View>
-                  <Tick on={on} />
+                  {on || selectable(p) ? (
+                    <Tick on={on} />
+                  ) : (
+                    <T v="labelSemi" color={t.brand}>
+                      {relationOf(p) === 'sent'
+                        ? 'Requested'
+                        : relationOf(p) === 'received'
+                        ? 'Review'
+                        : p.isPlaceholder
+                        ? 'Invite'
+                        : 'Add friend'}
+                    </T>
+                  )}
                 </Tap>
               );
             })}

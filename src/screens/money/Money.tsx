@@ -5,7 +5,7 @@ import {errorText, useLoad} from '../../hooks/useLoad';
 import {AuthorizeNavigationStackList} from '../../navigators/authorizeStack';
 import {useAuthorizeNavigation} from '../../navigators/navigators';
 import {useTokens} from '../../providers/ThemeContext';
-import moneyApi from '../../services/moneyApi';
+import moneyApi, {Period} from '../../services/moneyApi';
 import {
   Button,
   Card,
@@ -24,29 +24,62 @@ import {
   rupees,
   useSnack,
 } from '../../ui';
-import {CategoryRow, SpendRow, asMoney, digits} from './parts';
+import {CategoryRow, asMoney, digits} from './parts';
+import {MonthPicker, monthLabel} from './MonthPicker';
+import {SpendingScreen} from './SpendingList';
 import {generateAndShareExpenseReport} from '../../utils/fileUtil';
 
 type Tab = 'over' | 'list' | 'report';
 
-/** Your own money: this month's plan, spending, categories and reports. */
+/** Keep the chosen tab while moving between calendar months. */
 const Money = () => {
   const t = useTokens();
   const say = useSnack();
   const nav = useAuthorizeNavigation();
   const route = useRoute<RouteProp<AuthorizeNavigationStackList, 'Money'>>();
   const [tab, setTab] = useState<Tab>(route.params?.tab ?? 'over');
+  const [period, setPeriod] = useState<Period>();
   const [planning, setPlanning] = useState(false);
   const [budget, setBudget] = useState('');
   const [income, setIncome] = useState('');
   const [reminders, setReminders] = useState(true);
   const [exporting, setExporting] = useState(false);
 
-  const summary = useLoad(() => moneyApi.summary());
-  const spends = useLoad(() => moneyApi.list({filter: 'month', limit: 100}));
-
-  const s = summary.data;
-  const month = monthName(new Date());
+  const summary = useLoad(
+    async () => ({
+      request: period,
+      value: await moneyApi.summary(period?.month, period?.year),
+    }),
+    [period],
+  );
+  const s = summary.data?.request === period ? summary.data?.value : undefined;
+  const shownPeriod = period ?? s;
+  const header = (
+    <>
+      <Header
+        onBack={() => nav.goBack()}
+        title="My money"
+        right={
+          period && !s?.isCurrentMonth ? (
+            <Tap
+              onPress={() => setPeriod(undefined)}
+              style={{height: 48, justifyContent: 'center'}}>
+              <T v="labelSemi" color={t.brand}>
+                This month
+              </T>
+            </Tap>
+          ) : null
+        }
+      />
+      {shownPeriod && (!s || s.isCurrentMonth !== undefined) && (
+        <MonthPicker
+          period={shownPeriod}
+          current={s?.isCurrentMonth ?? true}
+          onChange={setPeriod}
+        />
+      )}
+    </>
+  );
 
   const openPlan = () => {
     setBudget(s?.budget ? String(s.budget) : '');
@@ -72,7 +105,11 @@ const Money = () => {
   const exportPdf = async () => {
     setExporting(true);
     try {
-      await generateAndShareExpenseReport('filter=month');
+      if (s) {
+        await generateAndShareExpenseReport(
+          `filter=month&month=${s.month}&year=${s.year}`,
+        );
+      }
     } catch {
       say('Could not make the report. Try again.');
     } finally {
@@ -82,13 +119,18 @@ const Money = () => {
 
   if (!s) {
     return (
-      <Screen>
-        <Header onBack={() => nav.goBack()} title="My money" />
-        <Loading />
+      <Screen
+        onRefresh={() => summary.reload(true)}
+        refreshing={summary.refreshing}>
+        {header}
+        {summary.error ? <Empty title={summary.error} /> : <Loading />}
       </Screen>
     );
   }
 
+  const selected = {month: s.month, year: s.year};
+  const current = s.isCurrentMonth ?? !period;
+  const month = monthName(new Date(s.year, s.month - 1, 1));
   const hasBudget = s.budget !== null;
   const left = s.left ?? 0;
   const over = hasBudget && left < 0;
@@ -99,21 +141,22 @@ const Money = () => {
   );
 
   return (
-    <Screen
+    <SpendingScreen
+      period={selected}
+      showList={tab === 'list'}
       refreshing={summary.refreshing}
-      onRefresh={() => {
-        summary.reload(true);
-        spends.reload();
-      }}
+      onRefresh={() => summary.reload(true)}
       footer={
-        <Button
-          label="Add personal expense"
-          tone="money"
-          lift
-          onPress={() => nav.navigate('NewSplit', {personal: true})}
-        />
+        current && (
+          <Button
+            label="Add personal expense"
+            tone="money"
+            lift
+            onPress={() => nav.navigate('NewSplit', {personal: true})}
+          />
+        )
       }>
-      <Header onBack={() => nav.goBack()} title="My money" />
+      {header}
 
       <View
         style={{
@@ -131,7 +174,7 @@ const Money = () => {
               alignItems: 'center',
               justifyContent: 'space-between',
             }}>
-            <T v="body" color={t.onMoney}>
+            <T v="body" color={t.onMoney} style={{flexShrink: 1}}>
               {over
                 ? `Over budget in ${month}`
                 : hasBudget
@@ -141,7 +184,10 @@ const Money = () => {
             {hasBudget ? (
               <Tap
                 onPress={openPlan}
-                accessibilityLabel={`Budget ${rupees(s.budget!)}. Change`}
+                disabled={!current}
+                accessibilityLabel={`Budget ${rupees(s.budget!)}${
+                  current ? '. Change' : ''
+                }`}
                 style={{
                   height: 44,
                   paddingHorizontal: 14,
@@ -151,7 +197,7 @@ const Money = () => {
                   alignItems: 'center',
                   gap: 8,
                 }}>
-                <Icon name="edit" size={18} color={t.onMoneyC} />
+                {current && <Icon name="edit" size={18} color={t.onMoneyC} />}
                 <T v="labelSemi" color={t.onMoneyC}>
                   {rupees(s.budget!)}
                 </T>
@@ -162,7 +208,7 @@ const Money = () => {
             {rupees(hasBudget ? left : s.spent)}
           </T>
         </View>
-        {!hasBudget ? (
+        {!hasBudget && current ? (
           <Tap
             onPress={openPlan}
             style={{
@@ -274,10 +320,12 @@ const Money = () => {
             <CategoryRow
               key={category.categoryId}
               category={category}
+              historical={!current}
               first={!i}
               onPress={() =>
                 nav.navigate('MoneyCategory', {
                   categoryId: category.categoryId,
+                  period: selected,
                 })
               }
             />
@@ -285,35 +333,14 @@ const Money = () => {
         </Card>
       ) : null}
 
-      {tab === 'list' ? (
-        <>
-          <Card>
-            {!spends.data ? <Loading /> : null}
-            {spends.data?.expenses.map((x, i) => (
-              <SpendRow
-                key={`${x.kind}-${x.id}`}
-                spend={x}
-                first={!i}
-                withCategory
-                onPress={() =>
-                  x.kind === 'personal'
-                    ? nav.navigate('EditExpense', {spend: x})
-                    : nav.navigate('ExpenseDetail', {splitId: x.id})
-                }
-              />
-            ))}
-            {spends.data && spends.data.expenses.length === 0 ? (
-              <Empty title="No expenses this month" />
-            ) : null}
-          </Card>
-          <Button
-            label="Quick add from text"
-            tone="plain"
-            height={52}
-            icon="sparkle"
-            onPress={() => nav.navigate('QuickAddExpense')}
-          />
-        </>
+      {tab === 'list' && current ? (
+        <Button
+          label="Quick add from text"
+          tone="plain"
+          height={52}
+          icon="sparkle"
+          onPress={() => nav.navigate('QuickAddExpense')}
+        />
       ) : null}
 
       {tab === 'report' ? (
@@ -326,8 +353,8 @@ const Money = () => {
             justifyContent: 'space-between',
             gap: 16,
           }}>
-          <View style={{gap: 6}}>
-            <T v="h2">{month} so far</T>
+          <View style={{gap: 8}}>
+            <T v="h2">{current ? `${month} so far` : monthLabel(selected)}</T>
             <T v="body" color={t.muted}>
               {rupees(s.spent)} spent
               {hasBudget ? ` of ${rupees(s.budget!)}` : ''}
@@ -335,7 +362,9 @@ const Money = () => {
                 ? ''
                 : s.saved >= 0
                 ? `. ${rupees(s.saved)} saved from ${rupees(s.income)} income`
-                : `, ${rupees(s.saved)} more than your income`}
+                : `, ${rupees(s.saved)} more than your ${rupees(
+                    s.income,
+                  )} income`}
               .
             </T>
           </View>
@@ -351,7 +380,7 @@ const Money = () => {
               label="Choose dates and filters"
               tone="plain"
               height={52}
-              onPress={() => nav.navigate('ExportData')}
+              onPress={() => nav.navigate('ExportData', selected)}
             />
           </View>
         </View>
@@ -402,7 +431,7 @@ const Money = () => {
         </View>
         <Button label="Save" tone="money" onPress={savePlan} />
       </Sheet>
-    </Screen>
+    </SpendingScreen>
   );
 };
 

@@ -18,9 +18,6 @@ export async function fetchAndDecryptChatHistory(
 ): Promise<{messages: Message[]; hasMore: boolean}> {
   try {
     const userId = await AsyncStorage.getItem('userId');
-    const mySK = await getMySecretKey();
-    const theirPub = await getReceiverPublicKey(withUser);
-
     let url = `/api/chat/history?userId=${userId}&withUser=${withUser}&limit=50`;
     if (before) {
       url += `&before=${encodeURIComponent(before)}`;
@@ -28,6 +25,9 @@ export async function fetchAndDecryptChatHistory(
 
     const response = await api.get(url);
     const {messages: rawMessages, hasMore} = response.data;
+    if (!rawMessages?.length) return {messages: [], hasMore: !!hasMore};
+    const mySK = await getMySecretKey();
+    const theirPub = await getReceiverPublicKey(withUser);
 
     const decryptedMessages: Message[] = (rawMessages || []).map((msg: any) => {
       const plaintext = decryptMessage(msg.message, msg.nonce, theirPub, mySK);
@@ -64,12 +64,14 @@ export async function sendEncryptedMessage(
   const theirPub = await getReceiverPublicKey(receiverId);
   const {cipher, nonce} = encryptMessage(plaintext, theirPub, mySK);
 
-  socket.emit('send-message', {
+  const result = await socket.timeout(10000).emitWithAck('send-message', {
     senderId,
     receiverId,
     message: cipher,
     nonce,
   });
+  if (!result?.ok)
+    throw new Error(result?.message ?? 'Could not send the message');
 }
 
 /**

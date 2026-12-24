@@ -21,7 +21,54 @@ export interface SplitInput {
   participants: SplitParticipant[];
 }
 
+export interface HistoryEntry {
+  version: number;
+  action: 'created' | 'baseline' | 'updated' | 'deleted' | 'removed' | 'joined';
+  createdAt: string;
+  performedBy: {id: string; name: string} | null;
+  description: string;
+  totalAmount: number;
+  yourShare: number;
+  changes: {
+    field: string;
+    before: string | null;
+    after: string | null;
+    userId?: string;
+    name?: string;
+  }[];
+}
+
+export interface ExpenseHistory {
+  expenseId: string;
+  totalVersions: number;
+  isDeleted: boolean;
+  removed: boolean;
+  history: HistoryEntry[];
+  expense: Pick<
+    Split,
+    | 'id'
+    | 'description'
+    | 'totalAmount'
+    | 'category'
+    | 'expenseDate'
+    | 'splitType'
+    | 'paidBy'
+    | 'paidByName'
+    | 'createdBy'
+    | 'createdByName'
+    | 'createdAt'
+  > & {
+    participants: Pick<
+      Split['participants'][number],
+      'userId' | 'name' | 'profilePicture' | 'amountOwed'
+    >[];
+  };
+}
+
 export interface Split {
+  version: number;
+  historyCount: number;
+  provisionalContacts?: {userId: string; status: 'pending' | 'declined'}[];
   categoryId: number | null;
   id: string;
   description: string;
@@ -65,6 +112,7 @@ export interface Entry {
   paidTo: string | null;
   paidToName: string | null;
   batchId: string | null;
+  canUndo: boolean;
   yourShare: number;
   /** Only when listed with a friend: their share of an expense. */
   theirShare: number | null;
@@ -80,10 +128,15 @@ const splitApi = {
   getDetails: (id: string) =>
     api.get<{success: boolean; data: Split}>(`/api/split/details/${id}`),
 
-  update: (id: string, data: Omit<SplitInput, 'groupId'>) =>
+  history: async (id: string) =>
+    (await api.get<{data: ExpenseHistory}>(`/api/split/${id}/history`)).data
+      .data,
+
+  update: (id: string, data: Omit<SplitInput, 'groupId'> & {version: number}) =>
     api.put(`/api/split/${id}`, data),
 
-  delete: (id: string) => api.delete(`/api/split/${id}`),
+  delete: (id: string, version: number) =>
+    api.delete(`/api/split/${id}`, {params: {version}}),
 
   getEntries: (params: {
     groupId?: string;
