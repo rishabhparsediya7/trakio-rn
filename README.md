@@ -8,6 +8,7 @@ This repository is the **Android app** (React Native). The API lives in a separa
 - [Run it locally](#run-it-locally)
 - [How the app is built](#how-the-app-is-built)
 - [Design system](#design-system)
+- [Release to Google Play](#release-to-google-play)
 - [Working on it](#working-on-it)
 - [What's next](#whats-next)
 
@@ -45,6 +46,7 @@ You need Node 18+, Yarn, Android Studio with an emulator (or a phone), and JDK 1
    | Name | What it is |
    | --- | --- |
    | `BASE_URL` | The API's address. On the Android emulator, `http://10.0.2.2:8000` reaches the backend on your Mac; on a phone, use an ngrok (or similar) URL. |
+   | `GOOGLE_WEB_CLIENT_ID` | The Firebase project's web OAuth client ID, used by Google sign-in. |
 
    Env files are git-ignored; never commit one.
 4. **Run:** `yarn start` in one terminal (Metro), then `yarn android-dev` in another.
@@ -105,6 +107,43 @@ The redesign was made on a design canvas first (Trakio redesign: prototype, ever
 - **Shapes:** people and categories sit in "cookies", soft scalloped shapes from `cookiePath(lobes, depth)` in `src/ui/shapes.ts`.
 - **Motion:** buttons squish a little when pressed (`Tap`), sheets rise, and undo lives in a snackbar.
 - New screens use `src/ui` and `useTokens()`. The old `components/` and `utils/styles.ts` remain only for the signed-out screens.
+
+## Release to Google Play
+
+[`.github/workflows/deploy-play.yml`](.github/workflows/deploy-play.yml) builds a signed bundle and uploads it to the **internal testing** track. Promote it to closed testing or production from the Play Console.
+
+| To deploy | Do this | Version name |
+| --- | --- | --- |
+| A release | Push a tag: `git tag v1.2.0 && git push origin v1.2.0` | `1.2.0` |
+| A pull request | Add the `deploy:play` label. Remove and re-add it to deploy newer commits. | `pr12-abc1234` |
+
+GitHub branches can't have labels, so tag a branch's commit or open a pull request for it. Pull requests from forks are never deployed. The version code is the workflow run number plus 100.
+
+A pull request deploy builds the pull request merged with `main`, so it won't start while there are conflicts. Deploys run one at a time and GitHub keeps only the newest one waiting, so if yours shows as cancelled, trigger it again.
+
+The workflow needs these repository secrets:
+
+| Secret | What it is |
+| --- | --- |
+| `ENV_PRODUCTION` | The whole `.env.production` file. `BASE_URL` and `GOOGLE_WEB_CLIENT_ID` are required. |
+| `GOOGLE_SERVICES_JSON` | The contents of `google-services.json` |
+| `UPLOAD_KEYSTORE_BASE64` | The upload keystore, base64-encoded. Its key alias must be `upload`. |
+| `UPLOAD_KEYSTORE_PASSWORD` | The password for the keystore and its key |
+| `PLAY_SERVICE_ACCOUNT_JSON` | The JSON key of a Google Cloud service account that can release to testing tracks in the Play Console |
+
+### First-time setup
+
+1. Create the app in the Play Console with the package name `space.trakio.app`. The name is permanent after the first upload.
+2. Create an upload key and keep a backup outside the repository:
+   `keytool -genkeypair -v -storetype PKCS12 -keystore upload.keystore -alias upload -keyalg RSA -keysize 2048 -validity 10000`
+3. Put `.env.production` and `android/app/google-services.json` in place, set the four signing properties described below, then build with `./gradlew bundleRelease` (in `android/`) and upload the bundle to internal testing by hand. Play's API can't upload to an app that has never had a bundle.
+4. Enable the Google Play Android Developer API in Google Cloud, create a service account, and invite its email in the Play Console under **Users and permissions**.
+5. Add the secrets. In PowerShell, the keystore one is
+   `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\upload.keystore")) | gh secret set UPLOAD_KEYSTORE_BASE64`.
+   While the app is still a draft in the Play Console, also set the repository variable `PLAY_RELEASE_STATUS` to `draft`. Delete it once the first release is published.
+6. Copy the SHA-1 of Play's **app signing key** into the Firebase project. Without it, Google sign-in fails in builds installed from Play.
+
+To build a signed release on your own machine, put `MYAPP_UPLOAD_STORE_FILE`, `MYAPP_UPLOAD_STORE_PASSWORD`, `MYAPP_UPLOAD_KEY_ALIAS` and `MYAPP_UPLOAD_KEY_PASSWORD` in `~/.gradle/gradle.properties`, never in this repository.
 
 ## Working on it
 
