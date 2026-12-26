@@ -1,4 +1,4 @@
-package com.expensemanagerrn
+package space.trakio.app
 
 import android.app.Application
 import android.app.NotificationChannel

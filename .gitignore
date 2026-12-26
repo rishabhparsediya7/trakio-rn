@@ -77,5 +77,6 @@ yarn-error.log
 .env*
 
 *.lock
+!yarn.lock
 
 android/app/google-services.json
