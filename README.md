@@ -110,18 +110,22 @@ The redesign was made on a design canvas first (Trakio redesign: prototype, ever
 
 ## Release to Google Play
 
-[`.github/workflows/deploy-play.yml`](.github/workflows/deploy-play.yml) builds a signed bundle and uploads it to the **internal testing** track. Promote it to closed testing or production from the Play Console.
+[`.github/workflows/deploy-play.yml`](.github/workflows/deploy-play.yml) builds a signed bundle and APK, and uploads the bundle to the **internal testing** track. Promote it to closed testing or production from the Play Console.
 
-| To deploy | Do this | Version name |
+| To | Do this | Version name |
 | --- | --- | --- |
-| A release | Push a tag: `git tag v1.2.0 && git push origin v1.2.0` | `1.2.0` |
-| A pull request | Add the `deploy:play` label. Remove and re-add it to deploy newer commits. | `pr12-abc1234` |
+| Deploy a release | Push a tag: `git tag v1.2.0 && git push origin v1.2.0` | `1.2.0` |
+| Deploy a pull request | Add the `deploy:play` label | `pr12-abc1234` |
+| Only build a commit | Push a tag starting with `build-`: `git tag build-login-fix && git push origin build-login-fix` | `build-login-fix` |
+| Only build a pull request | Add the `build:android` label | `pr12-abc1234` |
+
+Remove and re-add a label to run it again on newer commits. Every run keeps the APK (to install on a phone) and the bundle (for Play) for 14 days under **Artifacts** on its page in the Actions tab. This repository is public, so anyone signed in to GitHub can download them.
 
 GitHub branches can't have labels, so tag a branch's commit or open a pull request for it. Pull requests from forks are never deployed. The version code is the workflow run number plus 100.
 
 A pull request deploy builds the pull request merged with `main`, so it won't start while there are conflicts. Deploys run one at a time and GitHub keeps only the newest one waiting, so if yours shows as cancelled, trigger it again.
 
-The workflow needs these repository secrets:
+The workflow needs these repository secrets. Build-only runs don't need `PLAY_SERVICE_ACCOUNT_JSON`:
 
 | Secret | What it is |
 | --- | --- |
@@ -136,7 +140,7 @@ The workflow needs these repository secrets:
 1. Create the app in the Play Console with the package name `space.trakio.app`. The name is permanent after the first upload.
 2. Create an upload key and keep a backup outside the repository:
    `keytool -genkeypair -v -storetype PKCS12 -keystore upload.keystore -alias upload -keyalg RSA -keysize 2048 -validity 10000`
-3. Put `.env.production` and `android/app/google-services.json` in place, set the four signing properties described below, then build with `./gradlew bundleRelease` (in `android/`) and upload the bundle to internal testing by hand. Play's API can't upload to an app that has never had a bundle.
+3. Add every secret except the Play one (see step 5), run a build-only build, and upload its bundle to internal testing by hand. Play's API can't upload to an app that has never had a bundle.
 4. Enable the Google Play Android Developer API in Google Cloud, create a service account, and invite its email in the Play Console under **Users and permissions**.
 5. Add the secrets. In PowerShell, the keystore one is
    `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\upload.keystore")) | gh secret set UPLOAD_KEYSTORE_BASE64`.

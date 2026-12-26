@@ -1,11 +1,12 @@
-name: Deploy to Google Play
+name: Build and deploy Android
 
 # Uploads a signed bundle to the internal testing track when a v* tag is pushed
 # or the "deploy:play" label is added to a pull request.
+# A build-* tag or the "build:android" label only builds; nothing goes to Play.
 # Promote to closed testing or production from the Play Console.
 on:
   push:
-    tags: ['v*']
+    tags: ['v*', 'build-*']
   pull_request:
     types: [labeled]
 
@@ -13,17 +14,20 @@ permissions:
   contents: read
 
 jobs:
-  deploy:
+  android:
     # Forks get no secrets, so skip them instead of failing.
     if: >-
       github.event_name == 'push' ||
-      (github.event.label.name == 'deploy:play' &&
+      (contains(fromJSON('["deploy:play", "build:android"]'), github.event.label.name) &&
       github.event.pull_request.head.repo.full_name == github.repository)
     # Overlapping uploads invalidate each other's Play edit, so never run two at once.
     # Set on the job so runs skipped above can't displace a queued deploy.
     concurrency:
-      group: deploy-play
+      # Build-only runs get a group of their own, so they never wait for or displace a deploy.
+      group: ${{ (startsWith(github.ref, 'refs/tags/v') || github.event.label.name == 'deploy:play') && 'deploy-play' || github.run_id }}
       cancel-in-progress: false
+    env:
+      DEPLOY: ${{ startsWith(github.ref, 'refs/tags/v') || github.event.label.name == 'deploy:play' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -54,7 +58,11 @@ jobs:
           UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
         run: |
-          for name in ENV_PRODUCTION GOOGLE_SERVICES_JSON UPLOAD_KEYSTORE_BASE64 UPLOAD_KEYSTORE_PASSWORD PLAY_SERVICE_ACCOUNT_JSON; do
+          required="ENV_PRODUCTION GOOGLE_SERVICES_JSON UPLOAD_KEYSTORE_BASE64 UPLOAD_KEYSTORE_PASSWORD"
+          if [ "$DEPLOY" = true ]; then
+            required="$required PLAY_SERVICE_ACCOUNT_JSON"
+          fi
+          for name in $required; do
             if [ -z "${!name}" ]; then
               echo "::error::Repository secret $name is not set"
               exit 1
@@ -71,7 +79,7 @@ jobs:
           printf '%s' "$UPLOAD_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.keystore"
 
       # Gradle reads ORG_GRADLE_PROJECT_* variables as project properties.
-      - name: Build signed bundle
+      - name: Build signed bundle and APK
         working-directory: android
         env:
           ENVIRONMENT: production
@@ -88,11 +96,22 @@ jobs:
             version_name="${GITHUB_REF_NAME#v}"
           fi
           # The offset leaves room for bundles uploaded by hand.
-          ./gradlew bundleRelease --no-daemon \
+          ./gradlew bundleRelease assembleRelease --no-daemon \
             "-PVERSION_CODE=$((GITHUB_RUN_NUMBER + 100))" \
             "-PVERSION_NAME=$version_name"
 
+      - name: Save bundle and APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: trakio-android-${{ github.run_number }}
+          path: |
+            android/app/build/outputs/bundle/release/*.aab
+            android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Upload to internal testing
+        if: env.DEPLOY == 'true'
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
