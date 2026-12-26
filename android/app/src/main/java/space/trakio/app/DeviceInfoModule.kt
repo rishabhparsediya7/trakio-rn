@@ -1,8 +1,8 @@
-package com.expensemanagerrn
+package space.trakio.app
 
 import android.os.Build
 import com.facebook.react.bridge.*
-import com.expensemanagerrn.BuildConfig
+import space.trakio.app.BuildConfig
 
 class DeviceInfoModule(private val reactContext: ReactApplicationContext) :
     ReactContextBaseJavaModule(reactContext) {
