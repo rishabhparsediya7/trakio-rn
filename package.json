@@ -11,9 +11,10 @@
     "lint": "eslint .",
     "start": "ENVIRONMENT=development react-native start --reset-cache",
     "start:prod": "ENVIRONMENT=production react-native start --reset-cache",
-    "build:ar": "ENVIRONMENT=production cd android && ./gradlew clean && ./gradlew assembleRelease",
+    "build:ar": "cd android && ENVIRONMENT=production ./gradlew assembleRelease",
     "test": "jest",
-    "postinstall": "patch-package"
+    "postinstall": "patch-package",
+    "build:play": "cd android && ENVIRONMENT=production ./gradlew bundleRelease"
   },
   "dependencies": {
     "@gorhom/bottom-sheet": "^5",

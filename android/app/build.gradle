@@ -4,6 +4,36 @@ apply plugin: "com.facebook.react"
 apply from: file("../../node_modules/react-native-vector-icons/fonts.gradle")
 apply plugin: "com.google.gms.google-services"
 
+// Local release credentials live in android/signing.properties. CI provides the
+// same keys as Gradle project properties, which take precedence over this file.
+def localSigningFile = rootProject.file('signing.properties')
+def localSigning = new Properties()
+if (localSigningFile.isFile()) {
+    localSigningFile.withInputStream { localSigning.load(it) }
+}
+def signingValue = { name ->
+    def projectValue = project.findProperty(name)
+    projectValue != null ? projectValue.toString() : localSigning.getProperty(name)
+}
+def signingKeys = [
+    'MYAPP_UPLOAD_STORE_FILE',
+    'MYAPP_UPLOAD_STORE_PASSWORD',
+    'MYAPP_UPLOAD_KEY_ALIAS',
+    'MYAPP_UPLOAD_KEY_PASSWORD',
+]
+def releaseRequested = gradle.startParameter.taskNames.any {
+    it.toLowerCase(java.util.Locale.ROOT).contains('release')
+}
+if (releaseRequested) {
+    def missing = signingKeys.findAll { !signingValue(it)?.trim() }
+    if (!missing.isEmpty()) {
+        throw new GradleException("Release signing is missing: ${missing.join(', ')}. Set them in android/signing.properties or Gradle project properties.")
+    }
+    if (!rootProject.file(signingValue('MYAPP_UPLOAD_STORE_FILE')).isFile()) {
+        throw new GradleException('Release upload keystore file does not exist.')
+    }
+}
+
 react {
     hermesEnabled = true
     autolinkLibrariesWithApp()
@@ -37,11 +67,11 @@ android {
             keyPassword 'android'
         }
         release {
-            if (project.hasProperty('MYAPP_UPLOAD_STORE_FILE')) {
-                storeFile file(MYAPP_UPLOAD_STORE_FILE)
-                storePassword MYAPP_UPLOAD_STORE_PASSWORD
-                keyAlias MYAPP_UPLOAD_KEY_ALIAS
-                keyPassword MYAPP_UPLOAD_KEY_PASSWORD
+            if (signingKeys.every { signingValue(it)?.trim() }) {
+                storeFile rootProject.file(signingValue('MYAPP_UPLOAD_STORE_FILE'))
+                storePassword signingValue('MYAPP_UPLOAD_STORE_PASSWORD')
+                keyAlias signingValue('MYAPP_UPLOAD_KEY_ALIAS')
+                keyPassword signingValue('MYAPP_UPLOAD_KEY_PASSWORD')
             }
         }
     }
