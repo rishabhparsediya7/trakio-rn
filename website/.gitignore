@@ -1,0 +1,7 @@
+.next/
+.netlify/
+node_modules/
+.env*
+!.env.example
+*.tsbuildinfo
+.vercel
