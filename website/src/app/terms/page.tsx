@@ -8,7 +8,7 @@ export const metadata = pageMetadata("/terms");
 
 export default function TermsPage() {
   return (
-    <LegalPage label="THE GROUND RULES" title="Terms & Conditions" intro="These terms explain how Trakio works and what to expect when you use the app and website.">
+    <LegalPage label="THE GROUND RULES" title="Terms & Conditions" updated="December 26, 2026" intro="These terms explain how Trakio works and what to expect when you use the app and website.">
       <StructuredData path="/terms" />
       <section><h2>1. Using Trakio</h2><p>By creating an account or using Trakio, you agree to these terms and our <Link href="/privacy">Privacy Policy</Link>. If you do not agree, please do not use the service. You must be able to enter a binding agreement under the laws that apply to you and provide accurate account information.</p></section>
       <section><h2>2. What the service does</h2><p>Trakio helps you record expenses, divide costs with other people, track balances, and view your own spending. A balance or settlement shown in the app is a record based on information users enter. Trakio does not hold funds, send payments, verify that a payment occurred, or provide banking, tax, investment, or other financial advice. Check important amounts with the people involved.</p></section>
