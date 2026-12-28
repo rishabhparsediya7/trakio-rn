@@ -1,5 +1,6 @@
 import React, {useRef, useState} from 'react';
-import {TextInput, View} from 'react-native';
+import {Linking, TextInput, View} from 'react-native';
+import {LEGAL_URLS} from '../../constants/legal';
 import {useAuth} from '../../providers/AuthProvider';
 import {Button, Wordmark} from '../../ui';
 import {
@@ -138,6 +139,16 @@ const SignInScreen = ({navigation}) => {
       />
       <View style={{flex: 1, minHeight: 8}} />
       <Button label="Sign in" onPress={handleSignIn} loading={loading} />
+      <View style={{flexDirection: 'row', justifyContent: 'center', gap: 8}}>
+        <TextButton
+          label="Privacy Policy"
+          onPress={() => Linking.openURL(LEGAL_URLS.privacy)}
+        />
+        <TextButton
+          label="Terms & Conditions"
+          onPress={() => Linking.openURL(LEGAL_URLS.terms)}
+        />
+      </View>
       <FootLink
         text="New to Trakio?"
         link="Create an account"

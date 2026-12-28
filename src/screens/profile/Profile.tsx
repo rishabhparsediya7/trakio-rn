@@ -1,7 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, {useEffect, useState} from 'react';
-import {TextInput, View} from 'react-native';
+import {Linking, TextInput, View} from 'react-native';
 import {launchImageLibrary} from 'react-native-image-picker';
+import {LEGAL_URLS} from '../../constants/legal';
 import {errorText, useLoad} from '../../hooks/useLoad';
 import {useAuthorizeNavigation} from '../../navigators/navigators';
 import {useAuth} from '../../providers/AuthProvider';
@@ -244,6 +245,18 @@ const Profile = () => {
           title="Reports"
           hint="Export as PDF"
           onPress={() => nav.navigate('Money', {tab: 'report'})}
+        />
+      </Card>
+
+      <Card>
+        <SettingRow
+          title="Privacy Policy"
+          onPress={() => Linking.openURL(LEGAL_URLS.privacy)}
+        />
+        <SettingRow
+          first={false}
+          title="Terms & Conditions"
+          onPress={() => Linking.openURL(LEGAL_URLS.terms)}
         />
       </Card>
 

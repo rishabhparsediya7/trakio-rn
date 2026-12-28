@@ -1,5 +1,6 @@
 import React, {useRef, useState} from 'react';
-import {TextInput, View} from 'react-native';
+import {Linking, TextInput, View} from 'react-native';
+import {LEGAL_URLS} from '../../constants/legal';
 import {useAuth} from '../../providers/AuthProvider';
 import {useTokens} from '../../providers/ThemeContext';
 import {Button, T} from '../../ui';
@@ -12,6 +13,7 @@ import {
   Heading,
   OrLine,
   PasswordRules,
+  TextButton,
   passwordOk,
 } from '../auth/kit';
 import {googleSignIn} from '../signin/googleSigninUtil';
@@ -196,8 +198,25 @@ const SignUpScreen = ({navigation}) => {
       <View style={{flex: 1, minHeight: 8}} />
       <Button label="Create account" onPress={handleSignUp} loading={loading} />
       <T v="label" color={t.muted} style={{textAlign: 'center', fontSize: 13}}>
-        By continuing you agree to the Terms and Privacy Policy.
+        By continuing you agree to our
       </T>
+      <View
+        style={{
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          justifyContent: 'center',
+          alignItems: 'center',
+        }}>
+        <TextButton
+          label="Terms & Conditions"
+          onPress={() => Linking.openURL(LEGAL_URLS.terms)}
+        />
+        <T v="label" color={t.muted}>and</T>
+        <TextButton
+          label="Privacy Policy"
+          onPress={() => Linking.openURL(LEGAL_URLS.privacy)}
+        />
+      </View>
       <FootLink
         text="Already on Trakio?"
         link="Sign in"
