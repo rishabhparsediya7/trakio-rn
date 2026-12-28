@@ -18,6 +18,9 @@ jest.mock('@react-navigation/native', () => ({
 jest.mock('../src/navigators/navigators', () => ({
   useAuthorizeNavigation: () => ({navigate: mockNavigate, goBack: jest.fn()}),
 }));
+jest.mock('../src/providers/AuthProvider', () => ({
+  useAuth: () => ({user: {userId: 'me'}}),
+}));
 jest.mock('../src/providers/ThemeContext', () => ({useTokens: () => ({})}));
 jest.mock('../src/utils/socket', () => ({on: jest.fn(), off: jest.fn()}));
 jest.mock('../src/services/friendsApi', () => ({
