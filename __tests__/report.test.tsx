@@ -1,5 +1,5 @@
 import React from 'react';
-import {Linking} from 'react-native';
+import {Keyboard, Linking} from 'react-native';
 import {act, create, ReactTestRenderer} from 'react-test-renderer';
 import {REPORT_EMAIL} from '../src/constants/legal';
 import GroupChat from '../src/screens/groups/GroupChat';
@@ -224,6 +224,26 @@ test('a received message can be reported by holding it or by screen reader', asy
     bubble.props.onAccessibilityAction({nativeEvent: {actionName: 'report'}}),
   );
   expect(onReport).toHaveBeenCalledTimes(2);
+});
+
+test('tapping a message still hides the keyboard', async () => {
+  const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => {});
+  await render(<Bubble message={chat} mine={false} onReport={jest.fn()} />);
+  act(() =>
+    view.root
+      .findByProps({
+        accessibilityHint: 'Press and hold to report this message',
+      })
+      .props.onPress(),
+  );
+  expect(dismiss).toHaveBeenCalled();
+  // Your own is a plain view, so the list hides the keyboard itself.
+  await render(<Bubble message={chat} mine onReport={jest.fn()} />);
+  expect(
+    view.root.findAll(
+      node => typeof node.props.onStartShouldSetResponder === 'function',
+    ),
+  ).toHaveLength(0);
 });
 
 test('your own message cannot be reported', async () => {
