@@ -1,17 +1,15 @@
-import type { Metadata } from "next";
+import { StructuredData } from "@/components/structured-data";
+import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { LegalPage } from "@/components/legal-page";
 import { site } from "@/lib/site";
 
-export const metadata: Metadata = {
-  title: "Privacy Policy",
-  description: "How Trakio collects, uses, shares, and deletes information in the app and on this website.",
-  alternates: { canonical: "/privacy" },
-};
+export const metadata = pageMetadata("/privacy");
 
 export default function PrivacyPage() {
   return (
     <LegalPage label="YOUR DATA, CLEARLY EXPLAINED" title="Privacy Policy" intro="Your money is personal. Here is how Trakio handles the information you give us when you use the app or visit this site.">
+      <StructuredData path="/privacy" />
       <section><h2>1. Who this policy covers</h2><p>This Privacy Policy applies to Trakio, the expense splitting and personal money tracking app, and to trakio.space. If you have a privacy question, contact us at <a href={`mailto:${site.email}`}>{site.email}</a>.</p></section>
       <section><h2>2. Information we collect</h2><ul><li><strong>Account details:</strong> your name, email address, optional phone number, profile photo, login method, and password credentials where you sign in with a password.</li><li><strong>Money records you add:</strong> personal expenses, budgets, categories, split details, payments recorded in the app, group memberships, and related activity. These are records you enter; Trakio does not move money between bank accounts.</li><li><strong>People and conversations:</strong> email addresses you enter to invite people, friend connections, group details, messages, and message metadata. One-to-one chat content is encrypted on the devices before it reaches our server. Group chat content is stored to provide the group conversation.</li><li><strong>App and device information:</strong> push notification tokens, account session information, and basic technical information needed to run and secure the service. If you choose a photo, the app can access the camera or media you select with your device permissions.</li><li><strong>Website requests:</strong> our hosting provider may process basic request information, such as IP address and browser details, to serve and protect this site. The website does not use advertising trackers.</li></ul></section>
       <section><h2>3. How we use information</h2><p>We use this information to create and secure accounts; calculate splits and balances; show spending and budgets; deliver invitations, verification emails, messages, and notifications; provide exports; respond to support requests; and diagnose service problems. We do not sell your personal information or use your expense records for advertising.</p></section>
