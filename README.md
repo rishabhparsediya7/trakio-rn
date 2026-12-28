@@ -147,7 +147,32 @@ The workflow needs these repository secrets. Build-only runs don't need `PLAY_SE
    While the app is still a draft in the Play Console, also set the repository variable `PLAY_RELEASE_STATUS` to `draft`. Delete it once the first release is published.
 6. Copy the SHA-1 of Play's **app signing key** into the Firebase project. Without it, Google sign-in fails in builds installed from Play.
 
-To build a signed release on your own machine, put `MYAPP_UPLOAD_STORE_FILE`, `MYAPP_UPLOAD_STORE_PASSWORD`, `MYAPP_UPLOAD_KEY_ALIAS` and `MYAPP_UPLOAD_KEY_PASSWORD` in `~/.gradle/gradle.properties`, never in this repository.
+### Local Android release builds
+
+The Android build uses React Native 0.78.1, Node 22, Yarn 1.22, Java 17, Android SDK 36 and NDK 27.1.12297006.
+
+Keep the following local setup files out of Git and restrict access to your user account:
+
+- `.env.development` and `.env.production` supply environment-specific settings.
+- `android/app/google-services.json` includes Firebase configuration for `space.trakio.app`.
+- `android/local.properties` locates the Android SDK.
+- `android/upload.keystore` and `android/signing.properties` provide release signing. The example file documents the required keys without including credentials.
+
+Keystore paths in `android/signing.properties` are relative to `android/`, so this setup uses `MYAPP_UPLOAD_STORE_FILE=upload.keystore`. Gradle project properties, including CI environment variables, override the local signing file. Missing release credentials cause the build to fail with a setup error.
+
+From this checkout's root:
+
+```sh
+yarn install --frozen-lockfile
+yarn test --ci --runInBand
+yarn build:ar     # signed release APK
+yarn build:play   # signed release AAB
+```
+
+The APK is written under `android/app/build/outputs/apk/release/`; the AAB is `android/app/build/outputs/bundle/release/app-release.aab`. Builds do not install or publish the app. Choose a new version code before uploading another release to Play.
+
+Copy `android/signing.properties.example` to `android/signing.properties` and fill in the upload key credentials locally before building.
+
 
 ## Working on it
 
