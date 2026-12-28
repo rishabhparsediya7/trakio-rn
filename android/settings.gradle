@@ -1,6 +1,9 @@
 pluginManagement { includeBuild("../node_modules/@react-native/gradle-plugin") }
 plugins { id("com.facebook.react.settings") }
-extensions.configure(com.facebook.react.ReactSettingsExtension){ ex -> ex.autolinkLibrariesFromCommand() }
+// Run the CLI with node, not the default npx: on Windows, npx fails with Yarn's .cmd shims.
+extensions.configure(com.facebook.react.ReactSettingsExtension){ ex ->
+    ex.autolinkLibrariesFromCommand(['node', 'node_modules/@react-native-community/cli/build/bin.js', 'config'])
+}
 rootProject.name = 'Trakio'
 include ':app'
 includeBuild('../node_modules/@react-native/gradle-plugin')
