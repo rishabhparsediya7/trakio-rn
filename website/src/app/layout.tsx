@@ -7,14 +7,19 @@ import "./globals.css";
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
   title: {
-    default: "Trakio — Expense Splitting & Personal Expense Tracker",
+    default: "Trakio — Split together. See the whole picture.",
     template: "%s | Trakio",
   },
   description: site.description,
   applicationName: site.name,
-  robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1, "max-video-preview": -1 } },
-  verification: { google: process.env.GOOGLE_SITE_VERIFICATION },
-  icons: { icon: [{ url: "/favicon-48.png", sizes: "48x48", type: "image/png" }] },
+  openGraph: {
+    title: "Trakio — Split together. See the whole picture.",
+    description: site.description,
+    url: site.url,
+    siteName: site.name,
+    type: "website",
+  },
+  robots: { index: true, follow: true },
 };
 
 function Brand() {
