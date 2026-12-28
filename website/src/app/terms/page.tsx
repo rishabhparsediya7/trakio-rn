@@ -1,17 +1,15 @@
-import type { Metadata } from "next";
+import { StructuredData } from "@/components/structured-data";
+import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { LegalPage } from "@/components/legal-page";
 import { site } from "@/lib/site";
 
-export const metadata: Metadata = {
-  title: "Terms & Conditions",
-  description: "The terms for using the Trakio app and website.",
-  alternates: { canonical: "/terms" },
-};
+export const metadata = pageMetadata("/terms");
 
 export default function TermsPage() {
   return (
     <LegalPage label="THE GROUND RULES" title="Terms & Conditions" intro="These terms explain how Trakio works and what to expect when you use the app and website.">
+      <StructuredData path="/terms" />
       <section><h2>1. Using Trakio</h2><p>By creating an account or using Trakio, you agree to these terms and our <Link href="/privacy">Privacy Policy</Link>. If you do not agree, please do not use the service. You must be able to enter a binding agreement under the laws that apply to you and provide accurate account information.</p></section>
       <section><h2>2. What the service does</h2><p>Trakio helps you record expenses, divide costs with other people, track balances, and view your own spending. A balance or settlement shown in the app is a record based on information users enter. Trakio does not hold funds, send payments, verify that a payment occurred, or provide banking, tax, investment, or other financial advice. Check important amounts with the people involved.</p></section>
       <section><h2>3. Your account</h2><p>You are responsible for keeping your account and sign-in details secure and for activity through your account. Tell us promptly at <a href={`mailto:${site.email}`}>{site.email}</a> if you think someone has accessed it without permission. You can delete your account through Profile → Delete account in the app or through our <Link href="/delete-account">web deletion page</Link>.</p></section>
