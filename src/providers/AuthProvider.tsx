@@ -63,26 +63,6 @@ type UserProps = {
   userLoginProvider: string;
 };
 
-interface AuthContextProps {
-  googleSignIn: () => void;
-  logOut: () => void;
-  signInWithPassword: (params: {
-    email: string;
-    password: string;
-  }) => Promise<any>;
-  signInWithGoogle: (params: {idToken: string}) => Promise<any>;
-  signupWithPassword: (params: {
-    email: string;
-    password: string;
-    first_name: string;
-    last_name: string;
-  }) => Promise<void>;
-  user: UserProps;
-  loading: boolean;
-  error: string;
-  setUser: (user: UserProps) => void;
-}
-
 const AuthContext = createContext<AuthContext>({
   signIn: () => null,
   signOut: () => null,
@@ -109,8 +89,8 @@ const AuthContext = createContext<AuthContext>({
 
 export default function AuthProvider({children}: PropsWithChildren) {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
-  const [loading, setLoading] = useState<boolean>(false);
-  const [error, setError] = useState<string>('');
+  const [, setLoading] = useState<boolean>(false);
+  const [, setError] = useState<string>('');
   const [user, setUser] = useState<UserProps>({
     name: '',
     photoUrl: '',
@@ -263,6 +243,28 @@ export default function AuthProvider({children}: PropsWithChildren) {
     }
   };
 
+  const getUser = useCallback(async () => {
+    setLoading(true);
+    try {
+      const response = await api.get('/api/users/me');
+      const profile = response.data.data;
+      setUser(previous => ({
+        ...previous,
+        name: profile.name,
+        photoUrl: profile.profilePicture,
+        userId: profile.id,
+        loggedIn: true,
+        email: profile.email,
+        phoneNumber: profile.phoneNumber,
+        userLoginProvider: profile.userLoginProvider,
+      }));
+    } catch (error) {
+      console.log(error);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
   // Restore persisted auth status once on mount.
   useEffect(() => {
     const fetchAuthStatus = async () => {
@@ -277,7 +279,7 @@ export default function AuthProvider({children}: PropsWithChildren) {
     if (isAuthenticated) {
       getUser();
     }
-  }, [isAuthenticated]);
+  }, [getUser, isAuthenticated]);
 
   // Connect socket, register user, and set up notifications when authenticated
   useEffect(() => {
@@ -324,28 +326,6 @@ export default function AuthProvider({children}: PropsWithChildren) {
       }
     });
     return () => sub.remove();
-  }, [isAuthenticated]);
-
-  const getUser = useCallback(async () => {
-    setLoading(true);
-    try {
-      const response = await api.get('/api/users/me');
-      const profile = response.data.data;
-      setUser(previous => ({
-        ...previous,
-        name: profile.name,
-        photoUrl: profile.profilePicture,
-        userId: profile.id,
-        loggedIn: true,
-        email: profile.email,
-        phoneNumber: profile.phoneNumber,
-        userLoginProvider: profile.userLoginProvider,
-      }));
-    } catch (error) {
-      console.log(error);
-    } finally {
-      setLoading(false);
-    }
   }, [isAuthenticated]);
 
   const signIn = async () => setIsAuthenticated(true);
