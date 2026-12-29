@@ -110,7 +110,7 @@ const FriendChat = () => {
   const isPlaceholder = state ? state.isPlaceholder : !!person?.isPlaceholder;
   const available = state?.available !== false;
   const L = look(t, balance);
-  // Messages are end-to-end encrypted, so they need someone who has joined.
+  // Messages are encrypted with the other person's key, so they must have joined.
   const canMessage = isFriend && available && !isPlaceholder;
   const canReadMessages = !!(state || person) && !isPlaceholder;
 
