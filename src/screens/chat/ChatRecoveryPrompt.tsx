@@ -114,7 +114,7 @@ export default function ChatRecoveryPrompt({
                 : 'Restore chats'}
             </Text>
           </Pressable>
-          {state.kind === 'recover' && onSkip ? (
+          {(state.kind === 'recover' || state.kind === 'error') && onSkip ? (
             <Pressable
               accessibilityRole="button"
               onPress={onSkip}
