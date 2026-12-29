@@ -28,7 +28,7 @@ The core loop: **add an expense → people see it (or get invited) → balances 
 | **Friends** | Everyone you share money with, friend requests, and adding people by email. People who haven't joined yet are kept as invited placeholders and review their previous expenses after signing up. |
 | **Expense history** | Open an edited split and tap Expense history to see who changed what and when. Activity opens a read-only copy of deleted splits and direct splits you were removed from. |
 | **Person sheet** | View balances by group, settle or start a split. Unfriend and Block are available once the overall balance is settled and you have no common active groups. Manage your blocks from Profile. |
-| **Chat with a friend** | Everything between you two as a chat: their splits and payments as cards on the side of whoever paid, mixed in with end-to-end encrypted messages, with Split, Settle and Remind at the bottom. |
+| **Chat with a friend** | Everything between you two as a chat: their splits and payments as cards on the side of whoever paid, mixed in with device-encrypted messages, with Split, Settle and Remind at the bottom. |
 | **Activity** | What happened in your groups and splits, plus your inbox (friend requests, reminders), with an unread dot on the tab. |
 | **My money** | Browse monthly budgets, income and spending with the month arrows. Expenses and category details load 25 entries at a time as you scroll. PDF exports follow the selected month. Changes to budgets and limits are available in the current month. A group's CSV export is in its settings. |
 | **Profile** | Name, photo, theme (System, Light or Dark), notifications, password, export, sign out. |
@@ -95,7 +95,7 @@ Things worth knowing before changing code:
 - **Amounts are rupees as numbers with two decimals.** Any sum is done in paise (×100, round) to avoid float errors.
 - **Dates come from Postgres.** Always read them with `toDate` / `timeOf` from `src/ui/format.ts`; `new Date(serverString)` gives NaN on Android for Postgres's own format. The API also sends ISO strings now, but keep using the helpers.
 - **Screens refresh themselves.** Load data with `useLoad` so a list is fresh when you come back from a split or a payment.
-- **Chat is end-to-end encrypted.** Keys are made on the phone at sign-in and the public key is uploaded. Someone who has never signed in has no key, so messages with them can't be sent (the history still shows splits and payments).
+- **One-to-one chat is encrypted on devices.** New key backups require a user-held recovery key. Older accounts are migrated when they sign in; until then their legacy backups remain server-recoverable. Someone who has never signed in has no key, so messages with them can't be sent (the history still shows splits and payments).
 - **Your own avatar** always uses the same eight-scallop shape (`ME_SHAPE`); everyone else gets a shape hashed from their id.
 
 ## Design system

@@ -7,7 +7,7 @@ import {
   encryptMessage,
   getMySecretKey,
   getReceiverPublicKey,
-} from './chatCryptoService';
+} from '../security/messages';
 
 /**
  * Fetches chat history from the API and decrypts all messages.
@@ -100,37 +100,4 @@ export async function decryptReceivedMessage(
   const mySK = await getMySecretKey();
   const theirPub = await getReceiverPublicKey(senderId);
   return decryptMessage(encryptedMsg, nonce, theirPub, mySK);
-}
-
-/**
- * Fetches the encryption keys for a specific user.
- */
-export async function fetchUserKeys(userId: string): Promise<any> {
-  return await api.get(`/api/chat/get-user-keys/${userId}`, {
-    validateStatus: () => true,
-  });
-}
-
-/**
- * Uploads a user's encryption keys to the server.
- */
-export async function uploadKey(params: {
-  userId: string;
-  publicKey: string;
-  privateKey: string;
-  force?: boolean;
-}): Promise<any> {
-  return await api.post('/api/chat/upload-key', params);
-}
-
-/**
- * Uploads an encrypted passphrase to the server.
- */
-export async function uploadPassphrase(params: {
-  userId: string;
-  cipherText: string;
-  iv: string;
-  force?: boolean;
-}): Promise<any> {
-  return await api.post('/api/chat/upload-passphrase', params);
 }

@@ -48,7 +48,7 @@ import {
   decryptReceivedMessage,
   fetchAndDecryptChatHistory,
   sendEncryptedMessage,
-} from '../services/chatApiService';
+} from '../../../features/chat/api/messages';
 import {Bubble} from './Bubble';
 
 const PAGE = 30;
