@@ -21,6 +21,7 @@ import {
 } from '../../ui';
 import {DoneChip, useFriendActions} from './friendActions';
 import {RelationshipActions, useRelationship} from './RelationshipActions';
+import {ReportPerson} from './ReportSheet';
 import {look} from './look';
 
 export interface SheetPerson {
@@ -370,6 +371,13 @@ export const PersonSheet = ({
           nav.navigate('Group', {groupId: id});
         }}
       />
+      {/* Outside RelationshipActions, so it stays when Block is unavailable. */}
+      {person.isPlaceholder || state?.isPlaceholder ? null : (
+        <ReportPerson
+          key={person.id}
+          person={{id: person.id, name: person.name}}
+        />
+      )}
     </Sheet>
   );
 };

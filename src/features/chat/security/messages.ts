@@ -1,7 +1,6 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import nacl from 'tweetnacl';
 import * as naclUtil from 'tweetnacl-util';
-import {getStoredKeyPair} from '../../../utils/cryptoUtils';
+import {getChatSecretKey} from './keys';
 import api from '../../../services/api';
 
 /**
@@ -9,19 +8,7 @@ import api from '../../../services/api';
  * Tries Keychain first, then falls back to AsyncStorage.
  */
 export async function getMySecretKey(): Promise<Uint8Array> {
-  // 1. Try Keychain first (most secure and survives reinstalls)
-  const pair = await getStoredKeyPair();
-  if (pair?.secretKey) {
-    return pair.secretKey;
-  }
-
-  // 2. Fallback to AsyncStorage (where keys are sometimes saved directly)
-  const storedKey = await AsyncStorage.getItem('privateKey');
-  if (storedKey) {
-    return naclUtil.decodeBase64(storedKey);
-  }
-
-  throw new Error('Secret key not found in Keychain or AsyncStorage');
+  return getChatSecretKey();
 }
 
 /**
