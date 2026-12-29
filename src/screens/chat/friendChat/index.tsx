@@ -48,7 +48,7 @@ import {
   decryptReceivedMessage,
   fetchAndDecryptChatHistory,
   sendEncryptedMessage,
-} from '../services/chatApiService';
+} from '../../../features/chat/api/messages';
 
 const PAGE = 30;
 const TILE = cookiePath(7, 4);
