@@ -3,6 +3,8 @@ import React, {useEffect, useState} from 'react';
 import {Linking, TextInput, View} from 'react-native';
 import {launchImageLibrary} from 'react-native-image-picker';
 import {LEGAL_URLS} from '../../constants/legal';
+import {renewRecoveryKey, KeyState} from '../../features/chat/security/keys';
+import {removeChatKey} from '../../features/chat/security/keyStore';
 import {errorText, useLoad} from '../../hooks/useLoad';
 import {useAuthorizeNavigation} from '../../navigators/navigators';
 import {useAuth} from '../../providers/AuthProvider';
@@ -14,6 +16,7 @@ import {
 } from '../../services/notificationService';
 import peopleApi from '../../services/peopleApi';
 import {uploadProfilePicture} from '../../services/userService';
+import ChatRecoveryPrompt from '../chat/ChatRecoveryPrompt';
 import {type} from '../../theme/type';
 import {
   Avatar,
@@ -45,6 +48,7 @@ const Profile = () => {
   const [askOut, setAskOut] = useState(false);
   const [askDelete, setAskDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [recoveryState, setRecoveryState] = useState<KeyState | null>(null);
 
   const me = useLoad(() => peopleApi.me());
   const money = useLoad(() => moneyApi.summary());
@@ -117,6 +121,7 @@ const Profile = () => {
       // Stop pushes to this phone while the session still works.
       await unregisterNotifications(user.userId);
       await peopleApi.deleteAccount();
+      await removeChatKey(user.userId);
       setAskDelete(false);
       await signOut();
     } catch (e) {
@@ -267,6 +272,25 @@ const Profile = () => {
         />
         <SettingRow
           first={false}
+          title="New chat recovery key"
+          hint="Replace a lost recovery key"
+          onPress={async () => {
+            try {
+              const code = await renewRecoveryKey();
+              setRecoveryState({kind: 'save', code});
+            } catch (e) {
+              say(errorText(e, 'Could not create recovery key'));
+            }
+          }}
+        />
+        <SettingRow
+          first={false}
+          title="Restore chats"
+          hint="Enter a saved recovery key"
+          onPress={() => setRecoveryState({kind: 'recover'})}
+        />
+        <SettingRow
+          first={false}
           title="Notifications"
           hint="Splits, payments, reminders"
           toggle={notify}
@@ -334,6 +358,11 @@ const Profile = () => {
           onConfirm={deleteAccount}
         />
       </Sheet>
+      <ChatRecoveryPrompt
+        state={recoveryState}
+        onDone={() => setRecoveryState(null)}
+        onSkip={() => setRecoveryState(null)}
+      />
     </Screen>
   );
 };

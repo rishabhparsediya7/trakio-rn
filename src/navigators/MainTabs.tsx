@@ -7,7 +7,8 @@ import {View} from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import {useTokens} from '../providers/ThemeContext';
 import Activity from '../screens/activity/Activity';
-import {initKeys} from '../screens/chat/services/chatKeyService';
+import {initializeChatKeys, KeyState} from '../features/chat/security/keys';
+import ChatRecoveryPrompt from '../screens/chat/ChatRecoveryPrompt';
 import Friends from '../screens/friends/Friends';
 import Groups from '../screens/groups/Groups';
 import Home from '../screens/home/Home';
@@ -133,8 +134,9 @@ const TabBar = ({state, navigation}: BottomTabBarProps) => {
                   target: route.key,
                   canPreventDefault: true,
                 });
-                if (!on && !event.defaultPrevented)
-                  {navigation.navigate(route.name);}
+                if (!on && !event.defaultPrevented) {
+                  navigation.navigate(route.name);
+                }
               }}
               style={{
                 width: 70,
@@ -178,20 +180,34 @@ const TabBar = ({state, navigation}: BottomTabBarProps) => {
 };
 
 const MainTabs = () => {
+  const [keyState, setKeyState] = useState<KeyState | null>(null);
   useEffect(() => {
-    // Chat keys are set up once per sign-in, before any chat is opened.
-    initKeys().catch(() => {});
+    initializeChatKeys()
+      .then(setKeyState)
+      .catch(() => setKeyState({kind: 'error'}));
   }, []);
   return (
-    <Tab.Navigator
-      tabBar={props => <TabBar {...props} />}
-      screenOptions={{headerShown: false}}>
-      <Tab.Screen name="Home" component={Home} />
-      <Tab.Screen name="Groups" component={Groups} />
-      <Tab.Screen name="Split" component={Nothing} />
-      <Tab.Screen name="Friends" component={Friends} />
-      <Tab.Screen name="Activity" component={Activity} />
-    </Tab.Navigator>
+    <>
+      <Tab.Navigator
+        tabBar={props => <TabBar {...props} />}
+        screenOptions={{headerShown: false}}>
+        <Tab.Screen name="Home" component={Home} />
+        <Tab.Screen name="Groups" component={Groups} />
+        <Tab.Screen name="Split" component={Nothing} />
+        <Tab.Screen name="Friends" component={Friends} />
+        <Tab.Screen name="Activity" component={Activity} />
+      </Tab.Navigator>
+      <ChatRecoveryPrompt
+        state={keyState}
+        onDone={() => setKeyState({kind: 'ready'})}
+        onSkip={() => setKeyState(null)}
+        onRetry={() =>
+          initializeChatKeys()
+            .then(setKeyState)
+            .catch(() => setKeyState({kind: 'error'}))
+        }
+      />
+    </>
   );
 };
 
