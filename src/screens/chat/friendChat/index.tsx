@@ -35,13 +35,13 @@ import {
   firstName,
   rupees,
   timeOf,
-  toDate,
   useSnack,
 } from '../../../ui';
 import {getChatDateLabel} from '../../../utils/dates';
 import socket from '../../../utils/socket';
 import {PersonSheet} from '../../shared/PersonSheet';
 import {useRelationship} from '../../shared/RelationshipActions';
+import {ReportSheet, ReportTarget} from '../../shared/ReportSheet';
 import {useFriendActions} from '../../shared/friendActions';
 import {look} from '../../shared/look';
 import {
@@ -49,6 +49,7 @@ import {
   fetchAndDecryptChatHistory,
   sendEncryptedMessage,
 } from '../../../features/chat/api/messages';
+import {Bubble} from './Bubble';
 
 const PAGE = 30;
 const TILE = cookiePath(7, 4);
@@ -67,15 +68,6 @@ type Row =
   | {key: string; kind: 'day'; label: string}
   | {key: string; kind: 'entry'; entry: Entry}
   | {key: string; kind: 'message'; message: Message};
-
-const clock = (iso: string) => {
-  const d = toDate(iso);
-  return Number.isNaN(d.getTime())
-    ? ''
-    : `${String(d.getHours()).padStart(2, '0')}:${String(
-        d.getMinutes(),
-      ).padStart(2, '0')}`;
-};
 
 /**
  * Everything between you and one person in one place, like a chat: their
@@ -142,6 +134,7 @@ const FriendChat = () => {
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [sheet, setSheet] = useState(false);
+  const [report, setReport] = useState<ReportTarget | null>(null);
   const [reminded, setReminded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [keyboard, setKeyboard] = useState(false);
@@ -530,6 +523,17 @@ const FriendChat = () => {
                 <Bubble
                   message={item.message}
                   mine={item.message.sender_id === me}
+                  onReport={() =>
+                    setReport({
+                      person: {id, name: name || 'Person'},
+                      message: {
+                        text: item.message.plaintext ?? '',
+                        sentAt: item.message.sent_at,
+                        // Not the id: live messages only have a local one.
+                        reference: item.message.nonce,
+                      },
+                    })
+                  }
                 />
               ) : (
                 <EntryCard
@@ -702,6 +706,7 @@ const FriendChat = () => {
         onClose={() => setSheet(false)}
         onChanged={reload}
       />
+      <ReportSheet target={report} onClose={() => setReport(null)} />
     </KeyboardAvoidingView>
   );
 };
@@ -721,41 +726,6 @@ const DayLabel = ({label}: {label: string}) => {
           {label}
         </T>
       </View>
-    </View>
-  );
-};
-
-const Bubble = ({message, mine}: {message: Message; mine: boolean}) => {
-  const t = useTokens();
-  const [bg, fg] = mine ? [t.brand, t.onBrand] : [t.surface, t.text];
-  return (
-    <View
-      style={{
-        alignSelf: mine ? 'flex-end' : 'flex-start',
-        maxWidth: '78%',
-        marginVertical: 3,
-        paddingHorizontal: 15,
-        paddingTop: 9,
-        paddingBottom: 7,
-        borderRadius: 22,
-        borderBottomRightRadius: mine ? 6 : 22,
-        borderBottomLeftRadius: mine ? 22 : 6,
-        backgroundColor: bg,
-      }}>
-      <T v="body" color={fg}>
-        {message.plaintext ?? ''}
-      </T>
-      <T
-        v="label"
-        color={fg}
-        style={{
-          fontSize: 11,
-          lineHeight: 14,
-          opacity: 0.7,
-          alignSelf: 'flex-end',
-        }}>
-        {clock(message.sent_at)}
-      </T>
     </View>
   );
 };

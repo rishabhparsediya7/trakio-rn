@@ -4,6 +4,7 @@ import {
   FlatList,
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   StyleSheet,
   TextInput,
   TouchableOpacity,
@@ -18,6 +19,7 @@ import {useTheme} from '../../providers/ThemeContext';
 import {useAuth} from '../../providers/AuthProvider';
 import {toDate} from '../../ui/format';
 import groupApi, {GroupMessage} from '../../services/groupApi';
+import {ReportSheet, ReportTarget, reportOnHold} from '../shared/ReportSheet';
 import {useViewingChat} from '../../hooks/useViewingChat';
 import socket from '../../utils/socket';
 import {useRoute, useFocusEffect} from '@react-navigation/native';
@@ -47,6 +49,7 @@ const GroupChat = ({
   const [messages, setMessages] = useState<GroupMessage[]>([]);
   const [messageText, setMessageText] = useState('');
   const [loading, setLoading] = useState(true);
+  const [report, setReport] = useState<ReportTarget | null>(null);
   const isPremium = false; // TODO: pull from auth context
   const flatListRef = useRef<FlatList>(null);
 
@@ -255,7 +258,22 @@ const GroupChat = ({
             {item.senderName}
           </AppText>
         )}
-        <View
+        <Pressable
+          {...(isMe
+            ? null
+            : reportOnHold(() =>
+                setReport({
+                  person: {
+                    id: item.senderId,
+                    name: item.senderName || 'Person',
+                  },
+                  message: {
+                    text: item.message,
+                    sentAt: item.sentAt,
+                    reference: item.id,
+                  },
+                }),
+              ))}
           style={[
             styles.messageBubble,
             {
@@ -269,7 +287,7 @@ const GroupChat = ({
             style={{color: isMe ? colors.senderText : colors.receiverText}}>
             {item.message}
           </AppText>
-        </View>
+        </Pressable>
         <AppText
           variant="caption"
           style={[styles.timestamp, {color: colors.mutedText}]}>
@@ -367,6 +385,7 @@ const GroupChat = ({
           </PremiumGate>
         </KeyboardAvoidingView>
       )}
+      <ReportSheet target={report} onClose={() => setReport(null)} />
     </View>
   );
 };
