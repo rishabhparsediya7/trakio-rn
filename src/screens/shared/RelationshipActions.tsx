@@ -62,7 +62,11 @@ export function RelationshipActions({
       action === 'unfriend'
         ? 'Your friendship will end. Previous expenses and payments stay in your history.'
         : action === 'block'
-        ? 'Direct messages, requests and expenses will be unavailable. Previous financial records stay in your history.'
+        ? `Direct messages, requests and new direct expenses will be unavailable.${
+            state.hasOutstandingBalance || state.groups.length > 0
+              ? ' Shared groups, including their group messages, and unsettled balances stay.'
+              : ''
+          } Previous financial records stay in your history.`
         : 'They can send a friend request again. Friendship requires acceptance.';
     Alert.alert(`${label} ${name}?`, body, [
       {text: 'Cancel', style: 'cancel'},
@@ -105,19 +109,19 @@ export function RelationshipActions({
     );
   return (
     <View style={{gap: 10, paddingTop: 8}}>
-      {state.hasOutstandingBalance && (
+      {state.isFriend && state.hasOutstandingBalance && (
         <T v="label" color={t.muted}>
           {state.balance !== 0
             ? `Settle your overall balance of ${rupees(
                 state.balance,
-              )} before unfriending or blocking.`
-            : 'Review or decline the outstanding invitation in Friends before blocking.'}
+              )} before unfriending.`
+            : 'Review or decline the outstanding invitation in Friends before unfriending.'}
         </T>
       )}
-      {state.groups.length > 0 && (
+      {state.isFriend && state.groups.length > 0 && (
         <View style={{gap: 6}}>
           <T v="label" color={t.muted}>
-            One of you must leave each common active group first.
+            To unfriend, one of you must leave each common active group first.
           </T>
           {state.groups.map(g => (
             <Tap

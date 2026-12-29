@@ -109,7 +109,8 @@ afterEach(() => {
   jest.clearAllMocks();
 });
 
-test('both actions remain disabled when balances or active groups are unresolved', async () => {
+test('open balances and shared groups stop unfriending but not blocking', async () => {
+  (friendsApi.block as jest.Mock).mockResolvedValue({});
   (friendsApi.relationship as jest.Mock).mockResolvedValue({
     ...eligible,
     balance: 800,
@@ -119,19 +120,40 @@ test('both actions remain disabled when balances or active groups are unresolved
       {id: 'office', name: 'Office'},
     ],
     canUnfriend: false,
-    canBlock: false,
   });
   await render(<Actions />);
-  expect(view.root.findByProps({label: 'Block'}).props.disabled).toBe(true);
+  expect(view.root.findByProps({label: 'Block'}).props.disabled).toBe(false);
   expect(view.root.findByProps({label: 'Unfriend'}).props.disabled).toBe(true);
   expect(
     view.root.findByProps({
-      children:
-        'Settle your overall balance of ₹800 before unfriending or blocking.',
+      children: 'Settle your overall balance of ₹800 before unfriending.',
     }),
   ).toBeTruthy();
   await press({accessibilityLabel: 'Open Goa Trip'});
   expect(openGroup).toHaveBeenCalledWith('goa');
+  await press({label: 'Block'});
+  expect(jest.mocked(Alert.alert).mock.calls[0][1]).toContain(
+    'Shared groups, including their group messages, and unsettled balances stay.',
+  );
+  await confirm();
+  expect(friendsApi.block).toHaveBeenCalledWith('rahul');
+});
+
+test('people who are not friends see no unfriending steps', async () => {
+  (friendsApi.relationship as jest.Mock).mockResolvedValue({
+    ...eligible,
+    isFriend: false,
+    relation: null,
+    balance: 800,
+    hasOutstandingBalance: true,
+    groups: [{id: 'goa', name: 'Goa Trip'}],
+    canUnfriend: false,
+  });
+  await render(<Actions />);
+  expect(view.root.findByProps({label: 'Block'}).props.disabled).toBe(false);
+  expect(
+    view.root.findAllByProps({accessibilityLabel: 'Open Goa Trip'}),
+  ).toHaveLength(0);
 });
 
 test.each(['Unfriend', 'Block'])(
