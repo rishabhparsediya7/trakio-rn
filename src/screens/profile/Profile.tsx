@@ -1,7 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, {useEffect, useState} from 'react';
 import {Linking, TextInput, View} from 'react-native';
-import {launchImageLibrary} from 'react-native-image-picker';
 import {LEGAL_URLS} from '../../constants/legal';
 import {initializeChatKeys, KeyState} from '../../features/chat/security/keys';
 import {removeChatKey} from '../../features/chat/security/keyStore';
@@ -16,6 +15,7 @@ import {
 } from '../../services/notificationService';
 import peopleApi from '../../services/peopleApi';
 import {uploadProfilePicture} from '../../services/userService';
+import {MediaPickerSheet} from '../../ui/MediaPickerSheet';
 import ChatRecoveryPrompt from '../chat/ChatRecoveryPrompt';
 import {type} from '../../theme/type';
 import {
@@ -43,6 +43,7 @@ const Profile = () => {
   const say = useSnack();
   const {user, setUser, signOut} = useAuth() as any;
   const [editing, setEditing] = useState(false);
+  const [photoPicker, setPhotoPicker] = useState(false);
   const [name, setName] = useState(user.name ?? '');
   const [notify, setNotify] = useState(true);
   const [askOut, setAskOut] = useState(false);
@@ -80,23 +81,25 @@ const Profile = () => {
     }
   };
 
-  const changePhoto = async () => {
-    const res = await launchImageLibrary({
-      mediaType: 'photo',
-      quality: 0.8,
-      maxWidth: 800,
-      maxHeight: 800,
-    });
-    const asset = res.assets?.[0];
-    if (!asset) {
-      return;
-    }
+  const changePhoto = async (
+    asset: import('react-native-image-picker').Asset,
+  ) => {
     try {
       const {url} = await uploadProfilePicture(asset);
       setUser({...user, photoUrl: url});
       me.reload();
     } catch {
       say('Could not upload the photo');
+    }
+  };
+
+  const removePhoto = async () => {
+    try {
+      await peopleApi.removeProfilePhoto();
+      setUser({...user, photoUrl: null});
+      me.reload();
+    } catch (e) {
+      say(errorText(e, 'Could not remove the photo'));
     }
   };
 
@@ -208,7 +211,7 @@ const Profile = () => {
         </T>
         {editing ? (
           <Tap
-            onPress={changePhoto}
+            onPress={() => setPhotoPicker(true)}
             style={{
               marginTop: 8,
               height: 44,
@@ -277,7 +280,9 @@ const Profile = () => {
           onPress={async () => {
             try {
               const state = await initializeChatKeys();
-              setRecoveryState(state.kind === 'ready' ? {kind: 'pin-change'} : state);
+              setRecoveryState(
+                state.kind === 'ready' ? {kind: 'pin-change'} : state,
+              );
             } catch (e) {
               say(errorText(e, 'Could not check chat recovery'));
             }
@@ -333,6 +338,17 @@ const Profile = () => {
         </T>
       </Tap>
 
+      <MediaPickerSheet
+        visible={photoPicker}
+        onClose={() => setPhotoPicker(false)}
+        title="Profile photo"
+        onPhoto={asset => {
+          void changePhoto(asset);
+        }}
+        onRemove={() => {
+          void removePhoto();
+        }}
+      />
       <Sheet
         visible={askDelete}
         onClose={() => !deleting && setAskDelete(false)}
@@ -355,7 +371,10 @@ const Profile = () => {
       <ChatRecoveryPrompt
         state={recoveryState}
         onDone={() => {
-          initializeChatKeys().then(state => setRecoveryState(state.kind === 'ready' ? null : state))
+          initializeChatKeys()
+            .then(state =>
+              setRecoveryState(state.kind === 'ready' ? null : state),
+            )
             .catch(() => setRecoveryState({kind: 'error'}));
         }}
         onRetry={() => setRecoveryState(null)}
