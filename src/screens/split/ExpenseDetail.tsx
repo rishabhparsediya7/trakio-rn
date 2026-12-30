@@ -28,6 +28,7 @@ import {
   useSnack,
 } from '../../ui';
 import {look} from '../shared/look';
+import {ReceiptImagePreview} from '../../ui/ReceiptPreview';
 import {ExpenseHistorySheet} from './ExpenseHistorySheet';
 import {HOW_NAME} from './splitMath';
 
@@ -44,6 +45,7 @@ const ExpenseDetail = () => {
   const payment = 'payment' in params ? params.payment : null;
   const splitId = 'splitId' in params ? params.splitId : null;
   const [busy, setBusy] = useState(false);
+  const [receiptPreview, setReceiptPreview] = useState(false);
 
   const [showHistory, setShowHistory] = useState(false);
   const split = useLoad<{
@@ -240,6 +242,24 @@ const ExpenseDetail = () => {
           {s.category ? `, ${s.category}` : ''}
         </T>
       </View>
+      {live?.receipt ? (
+        <Card padded>
+          <SettingRow
+            title="Receipt"
+            hint={
+              live.receipt.type === 'application/pdf' ? 'PDF document' : 'Photo'
+            }
+            onPress={() => setReceiptPreview(true)}
+          />
+        </Card>
+      ) : null}
+      <ReceiptImagePreview
+        visible={receiptPreview}
+        uri={live?.receipt?.url ?? ''}
+        type={live?.receipt?.type ?? ''}
+        onError={() => say('Could not open PDF')}
+        onClose={() => setReceiptPreview(false)}
+      />
       {live?.provisionalContacts?.length ? (
         <T v="label" color={t.muted}>
           {live.provisionalContacts.some(p => p.status === 'pending')

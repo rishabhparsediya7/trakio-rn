@@ -1,4 +1,5 @@
 import api from './api';
+import type {PickedFile} from './nativeMedia';
 
 export type SplitType = 'equal' | 'exact' | 'percent' | 'shares' | 'adjust';
 
@@ -68,6 +69,7 @@ export interface ExpenseHistory {
 export interface Split {
   version: number;
   historyCount: number;
+  receipt: {url: string; type: string} | null;
   provisionalContacts?: {userId: string; status: 'pending' | 'declined'}[];
   categoryId: number | null;
   id: string;
@@ -124,6 +126,18 @@ export interface Entry {
 
 const splitApi = {
   create: (data: SplitInput) => api.post('/api/split/create', data),
+
+  uploadReceipt: (id: string, file: PickedFile) => {
+    const form = new FormData();
+    form.append('file', {
+      uri: file.uri,
+      name: file.name,
+      type: file.type,
+    } as any);
+    return api.post(`/api/split/${id}/receipt`, form, {
+      headers: {'Content-Type': 'multipart/form-data'},
+    });
+  },
 
   getDetails: (id: string) =>
     api.get<{success: boolean; data: Split}>(`/api/split/details/${id}`),
