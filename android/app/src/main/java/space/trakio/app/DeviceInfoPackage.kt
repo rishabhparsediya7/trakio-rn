@@ -11,6 +11,6 @@ class DeviceInfoPackage : ReactPackage {
     }
 
     override fun createNativeModules(reactContext: ReactApplicationContext): List<NativeModule> {
-        return listOf(DeviceInfoModule(reactContext))
+        return listOf(DeviceInfoModule(reactContext), TrakioMediaModule(reactContext))
     }
 }
