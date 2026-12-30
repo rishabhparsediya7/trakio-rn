@@ -1,0 +1,91 @@
+diff --git a/node_modules/react-native-opaque/cpp/react-native-opaque.cpp b/node_modules/react-native-opaque/cpp/react-native-opaque.cpp
+--- a/node_modules/react-native-opaque/cpp/react-native-opaque.cpp
++++ b/node_modules/react-native-opaque/cpp/react-native-opaque.cpp
+@@ -66,7 +66,7 @@
+       std::string(clientStartResult.client_registration_state));
+     result.setProperty(rt, "registrationRequest",
+       std::string(clientStartResult.registration_request));
+-    return result;
++    return jsi::Value(rt, result);
+   }
+ 
+   ::rust::Vec<::rust::String> getIdentifier(jsi::Runtime& rt, jsi::Object& obj, const char* name) {
+@@ -107,7 +107,7 @@
+     result.setProperty(rt, "exportKey", std::string(finish.export_key));
+     result.setProperty(rt, "registrationRecord", std::string(finish.registration_record));
+     result.setProperty(rt, "serverStaticPublicKey", std::string(finish.server_static_public_key));
+-    return result;
++    return jsi::Value(rt, result);
+   }
+ 
+   jsi::Value startClientLogin(jsi::Runtime& rt, jsi::Value& input) {
+@@ -119,7 +119,7 @@
+     auto jsResult = jsi::Object(rt);
+     jsResult.setProperty(rt, "clientLoginState", std::string(result.client_login_state));
+     jsResult.setProperty(rt, "startLoginRequest", std::string(result.start_login_request));
+-    return jsResult;
++    return jsi::Value(rt, jsResult);
+   }
+ 
+   jsi::Value finishClientLogin(jsi::Runtime& rt, jsi::Value& input) {
+@@ -140,18 +140,18 @@
+     ret.setProperty(rt, "sessionKey", std::string(result->session_key));
+     ret.setProperty(rt, "exportKey", std::string(result->export_key));
+     ret.setProperty(rt, "serverStaticPublicKey", std::string(result->server_static_public_key));
+-    return ret;
++    return jsi::Value(rt, ret);
+   }
+ 
+   jsi::Value createServerSetup(jsi::Runtime& rt, const jsi::Value* args) {
+     auto setup = opaque_create_server_setup();
+-    return jsi::String::createFromUtf8(rt, std::string(setup));
++    return jsi::Value(rt, jsi::String::createFromUtf8(rt, std::string(setup)));
+   }
+ 
+   jsi::Value getServerPublicKey(jsi::Runtime& rt, const jsi::Value& input) {
+     auto str = input.asString(rt);
+     auto pubkey = opaque_get_server_public_key(str.utf8(rt));
+-    return jsi::String::createFromUtf8(rt, std::string(pubkey));
++    return jsi::Value(rt, jsi::String::createFromUtf8(rt, std::string(pubkey)));
+   }
+ 
+   jsi::Value createServerRegistrationResponse(jsi::Runtime& rt, jsi::Value& input) {
+@@ -164,7 +164,7 @@
+     auto result = opaque_create_server_registration_response(params);
+     auto ret = jsi::Object(rt);
+     ret.setProperty(rt, "registrationResponse", std::string(result.registration_response));
+-    return ret;
++    return jsi::Value(rt, ret);
+   }
+ 
+   jsi::Value startServerLogin(jsi::Runtime& rt, jsi::Value& input) {
+@@ -183,7 +183,7 @@
+     auto ret = jsi::Object(rt);
+     ret.setProperty(rt, "serverLoginState", std::string(result.server_login_state));
+     ret.setProperty(rt, "loginResponse", std::string(result.login_response));
+-    return ret;
++    return jsi::Value(rt, ret);
+   }
+ 
+   jsi::Value finishServerLogin(jsi::Runtime& rt, jsi::Value& input) {
+@@ -195,7 +195,7 @@
+     auto result = opaque_finish_server_login(params);
+     auto ret = jsi::Object(rt);
+     ret.setProperty(rt, "sessionKey", std::string(result.session_key));
+-    return ret;
++    return jsi::Value(rt, ret);
+   }
+ 
+   using OpaqueFuncN = std::function<jsi::Value(jsi::Runtime&, const jsi::Value* args)>;
+diff --git a/node_modules/react-native-opaque/android/CMakeLists.txt b/node_modules/react-native-opaque/android/CMakeLists.txt
+--- a/node_modules/react-native-opaque/android/CMakeLists.txt
++++ b/node_modules/react-native-opaque/android/CMakeLists.txt
+@@ -1,7 +1,7 @@
+ cmake_minimum_required(VERSION 3.4.1)
+ 
+ set (CMAKE_VERBOSE_MAKEFILE ON)
+-set (CMAKE_CXX_STANDARD 11)
++set (CMAKE_CXX_STANDARD 20)
+ 
+ # add directories to "include" search paths
+ include_directories(

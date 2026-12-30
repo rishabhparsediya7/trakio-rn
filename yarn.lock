@@ -2358,6 +2358,11 @@
     color "^4.2.3"
     use-latest-callback "^0.2.4"
 
+"@serenity-kit/opaque@^0.8.0":
+  version "0.8.4"
+  resolved "https://registry.npmjs.org/@serenity-kit/opaque/-/opaque-0.8.4.tgz#c765905b338abcd8eaee8d44f6b9c40850925b40"
+  integrity sha512-sFxGxZWdBciJ1Bp2F5Pey5q3kW+bN/RYpsZueLogb/KAWF50XuYk5bSG0Y8gH784jV+2XI/G8ptX+kWA0w6N3Q==
+
 "@sideway/address@^4.1.5":
   version "4.1.5"
   resolved "https://registry.yarnpkg.com/@sideway/address/-/address-4.1.5.tgz#4bc149a0076623ced99ca8208ba780d65a99b9d5"
@@ -6778,6 +6783,13 @@ react-native-modal-datetime-picker@^18.0.0:
   integrity sha512-0jdvhhraZQlRACwr7pM6vmZ2kxgzJ4CpnmV6J3TVA6MrXMXK6Zo/upRBKkRp0+fTOiKuNblzesA2U59rYo6SGA==
   dependencies:
     prop-types "^15.7.2"
+
+react-native-opaque@0.3.1:
+  version "0.3.1"
+  resolved "https://registry.npmjs.org/react-native-opaque/-/react-native-opaque-0.3.1.tgz#a01672064ad0d9b12b0c07d18555ed872f39956c"
+  integrity sha512-DShK07S9uUquI0L9ErHvhudQOzoOrCQSdyieHrXCL2RMb2IXPhS3Qmb+av47vlHbYQQvhXRwd4fUAKGsa+vN1A==
+  dependencies:
+    "@serenity-kit/opaque" "^0.8.0"
 
 react-native-permissions@^5.4.0:
   version "5.7.1"
