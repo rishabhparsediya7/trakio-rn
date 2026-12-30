@@ -3,6 +3,8 @@ import {Keyboard, Pressable, View, ViewStyle} from 'react-native';
 import {useTokens} from '../../../providers/ThemeContext';
 import {Message} from '../../../store';
 import {T, toDate} from '../../../ui';
+import {parseVoiceMessage} from '../../../features/chat/voice';
+import {VoicePlayer} from './VoicePlayer';
 import {reportOnHold} from '../../shared/ReportSheet';
 
 const clock = (iso: string) => {
@@ -26,6 +28,7 @@ export const Bubble = ({
 }) => {
   const t = useTokens();
   const [bg, fg] = mine ? [t.brand, t.onBrand] : [t.surface, t.text];
+  const voice = parseVoiceMessage(message.plaintext);
   const style: ViewStyle = {
     alignSelf: mine ? 'flex-end' : 'flex-start',
     maxWidth: '78%',
@@ -40,9 +43,13 @@ export const Bubble = ({
   };
   const content = (
     <>
-      <T v="body" color={fg}>
-        {message.plaintext ?? ''}
-      </T>
+      {voice ? (
+        <VoicePlayer audio={voice.audio} seconds={voice.seconds} color={fg} />
+      ) : (
+        <T v="body" color={fg}>
+          {message.plaintext ?? ''}
+        </T>
+      )}
       <T
         v="label"
         color={fg}

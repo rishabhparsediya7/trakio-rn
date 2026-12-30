@@ -1,5 +1,5 @@
 import {RouteProp, useRoute} from '@react-navigation/native';
-import React, {useEffect, useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {
   FlatList,
   Keyboard,
@@ -50,6 +50,15 @@ import {
   sendEncryptedMessage,
 } from '../../../features/chat/api/messages';
 import {Bubble} from './Bubble';
+import {
+  startVoiceRecording,
+  stopVoiceRecording,
+  cancelVoiceRecording,
+} from '../../../services/nativeMedia';
+import {
+  makeVoiceMessage,
+  parseVoiceMessage,
+} from '../../../features/chat/voice';
 
 const PAGE = 30;
 const TILE = cookiePath(7, 4);
@@ -133,6 +142,9 @@ const FriendChat = () => {
 
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
+  const sendVoiceRef = useRef<() => Promise<void>>(async () => {});
   const [sheet, setSheet] = useState(false);
   const [report, setReport] = useState<ReportTarget | null>(null);
   const [reminded, setReminded] = useState(false);
@@ -338,6 +350,66 @@ const FriendChat = () => {
     }
   };
 
+  useEffect(() => {
+    if (!recording) return;
+    const timer = setInterval(
+      () => setRecordSeconds(s => Math.min(s + 1, 30)),
+      1000,
+    );
+    return () => clearInterval(timer);
+  }, [recording]);
+
+  const beginVoice = async () => {
+    try {
+      await startVoiceRecording();
+      setRecordSeconds(0);
+      setRecording(true);
+    } catch (e) {
+      say(errorText(e, 'Could not start recording'));
+    }
+  };
+  const discardVoice = async () => {
+    await cancelVoiceRecording();
+    setRecording(false);
+  };
+  const sendVoice = async () => {
+    if (!me || !canMessage || sending) return;
+    setRecording(false);
+    setSending(true);
+    try {
+      const audio = await stopVoiceRecording();
+      if (!audio) {
+        say('No sound detected. Check your microphone and record again.');
+        return;
+      }
+      const text = makeVoiceMessage(audio, Math.max(1, recordSeconds));
+      await sendEncryptedMessage(me, id, text);
+      addMessage(id, {
+        id: Date.now(),
+        message: '',
+        nonce: '',
+        receiver_id: id,
+        sender_id: me,
+        sent_at: new Date().toISOString(),
+        plaintext: text,
+      });
+    } catch (e) {
+      say(errorText(e, 'Could not send the voice note'));
+    } finally {
+      setSending(false);
+    }
+  };
+  sendVoiceRef.current = sendVoice;
+  useEffect(() => {
+    if (recording && recordSeconds >= 30) sendVoiceRef.current();
+  }, [recording, recordSeconds]);
+  useEffect(
+    () => () => {
+      cancelVoiceRecording().catch(() => {});
+    },
+    [],
+  );
+
   const remind = async () => {
     setBusy(true);
     try {
@@ -527,7 +599,9 @@ const FriendChat = () => {
                     setReport({
                       person: {id, name: name || 'Person'},
                       message: {
-                        text: item.message.plaintext ?? '',
+                        text: parseVoiceMessage(item.message.plaintext)
+                          ? 'Voice note'
+                          : item.message.plaintext ?? '',
                         sentAt: item.message.sent_at,
                         // Not the id: live messages only have a local one.
                         reference: item.message.nonce,
@@ -584,7 +658,62 @@ const FriendChat = () => {
             />
           ) : null}
         </ButtonRow>
-        {canMessage ? (
+        {canMessage && recording ? (
+          <View style={{flexDirection: 'row', alignItems: 'center', gap: 8}}>
+            <View
+              style={{
+                flex: 1,
+                height: 52,
+                borderRadius: 26,
+                backgroundColor: t.surface,
+                paddingHorizontal: 18,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 10,
+              }}>
+              <View
+                style={{
+                  width: 9,
+                  height: 9,
+                  borderRadius: 5,
+                  backgroundColor: '#C43543',
+                }}
+              />
+              <T v="bodySemi" style={{flex: 1}}>{`0:${String(
+                recordSeconds,
+              ).padStart(2, '0')}`}</T>
+              <Tap
+                accessibilityLabel="Cancel recording"
+                onPress={() => {
+                  void discardVoice();
+                }}
+                style={{
+                  height: 44,
+                  justifyContent: 'center',
+                  paddingHorizontal: 5,
+                }}>
+                <T v="labelSemi" color={t.muted}>
+                  Cancel
+                </T>
+              </Tap>
+            </View>
+            <Tap
+              accessibilityLabel="Send voice note"
+              onPress={() => {
+                void sendVoice();
+              }}
+              style={{
+                width: 52,
+                height: 52,
+                borderRadius: 20,
+                backgroundColor: t.brand,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <Icon name="arrow" size={22} color={t.onBrand} />
+            </Tap>
+          </View>
+        ) : canMessage ? (
           <View style={{flexDirection: 'row', alignItems: 'flex-end', gap: 8}}>
             <TextInput
               value={draft}
@@ -608,25 +737,44 @@ const FriendChat = () => {
                 },
               ]}
             />
-            <Tap
-              accessibilityLabel="Send"
-              disabled={!draft.trim() || sending}
-              onPress={send}
-              style={{
-                width: 52,
-                height: 52,
-                borderRadius: 20,
-                backgroundColor: draft.trim() ? t.brand : t.surface2,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
-              <Icon
-                name="arrow"
-                size={22}
-                weight={2.3}
-                color={draft.trim() ? t.onBrand : t.muted}
-              />
-            </Tap>
+            {!draft.trim() && isFriend ? (
+              <Tap
+                accessibilityLabel="Record voice note"
+                onPress={() => {
+                  void beginVoice();
+                }}
+                style={{
+                  width: 52,
+                  height: 52,
+                  borderRadius: 20,
+                  backgroundColor: t.brand,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                <Icon name="mic" size={22} color={t.onBrand} />
+              </Tap>
+            ) : null}
+            {draft.trim() || !isFriend ? (
+              <Tap
+                accessibilityLabel="Send"
+                disabled={!draft.trim() || sending}
+                onPress={send}
+                style={{
+                  width: 52,
+                  height: 52,
+                  borderRadius: 20,
+                  backgroundColor: draft.trim() ? t.brand : t.surface2,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                <Icon
+                  name="arrow"
+                  size={22}
+                  weight={2.3}
+                  color={draft.trim() ? t.onBrand : t.muted}
+                />
+              </Tap>
+            ) : null}
           </View>
         ) : !available ? (
           <T v="label" color={t.muted} style={{textAlign: 'center'}}>
