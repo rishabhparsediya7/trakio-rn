@@ -11,6 +11,9 @@ import friendsApi from '../../services/friendsApi';
 import groupApi, {GroupListItem} from '../../services/groupApi';
 import moneyApi from '../../services/moneyApi';
 import splitApi, {SplitType} from '../../services/splitApi';
+import {pickPdf, PickedFile} from '../../services/nativeMedia';
+import {MediaPickerSheet} from '../../ui/MediaPickerSheet';
+import {ReceiptImagePreview} from '../../ui/ReceiptPreview';
 import {font, type} from '../../theme/type';
 import {
   Avatar,
@@ -106,6 +109,13 @@ const SplitFlow = () => {
   const [included, setIncluded] = useState<Record<string, boolean>>({});
   const [values, setValues] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [receiptPicker, setReceiptPicker] = useState(false);
+  const [receipt, setReceipt] = useState<PickedFile | null>(null);
+  const [existingReceipt, setExistingReceipt] = useState<{
+    url: string;
+    type: string;
+  } | null>(null);
+  const [receiptPreview, setReceiptPreview] = useState(false);
   const [version, setVersion] = useState<number>();
 
   // Start from a group, from people, or from the split being edited.
@@ -148,6 +158,7 @@ const SplitFlow = () => {
             say('This split is read-only');
             return;
           }
+          setExistingReceipt(s.receipt);
           setAmt(String(s.totalAmount));
           setNote(s.description);
           category.keep(s.categoryId);
@@ -320,11 +331,21 @@ const SplitFlow = () => {
           return;
         }
         await splitApi.update(params.editId, {...body, version});
+        if (receipt) await splitApi.uploadReceipt(params.editId, receipt);
         nav.goBack();
         say('Split updated');
       } else {
         const res = await splitApi.create({...body, groupId: group?.id});
         const id = res.data?.data?.id;
+        if (id && receipt) {
+          try {
+            await splitApi.uploadReceipt(id, receipt);
+          } catch {
+            say('Split saved, but the receipt could not be uploaded');
+            nav.replace('ExpenseDetail', {splitId: id});
+            return;
+          }
+        }
         nav.goBack();
         say(
           result || 'Split added',
@@ -722,7 +743,38 @@ const SplitFlow = () => {
             },
           ]}
         />
-        <View style={{width: 48}} />
+        {!personal ? (
+          <Tap
+            accessibilityLabel={
+              receipt || existingReceipt ? 'View receipt' : 'Add receipt'
+            }
+            onPress={() => {
+              const selected = receipt
+                ? {uri: receipt.uri, type: receipt.type}
+                : existingReceipt
+                ? {uri: existingReceipt.url, type: existingReceipt.type}
+                : null;
+              if (!selected) {
+                setReceiptPicker(true);
+                return;
+              }
+              setReceiptPreview(true);
+            }}
+            style={{
+              width: 48,
+              height: 48,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+            <Icon
+              name={receipt || existingReceipt ? 'file' : 'attachment'}
+              size={23}
+              color={t.text}
+            />
+          </Tap>
+        ) : (
+          <View style={{width: 48}} />
+        )}
       </View>
 
       <View
@@ -877,6 +929,37 @@ const SplitFlow = () => {
           onPress={personal ? savePersonal : saveSplit}
         />
       </ButtonRow>
+      <ReceiptImagePreview
+        visible={receiptPreview}
+        uri={receipt?.uri ?? existingReceipt?.url ?? ''}
+        type={receipt?.type ?? existingReceipt?.type ?? ''}
+        onError={() => say('Could not open PDF')}
+        onClose={() => setReceiptPreview(false)}
+        onReplace={() => {
+          setReceiptPreview(false);
+          setReceiptPicker(true);
+        }}
+      />
+      <MediaPickerSheet
+        visible={receiptPicker}
+        onClose={() => setReceiptPicker(false)}
+        title="Add receipt"
+        onPhoto={asset => {
+          if (asset.uri)
+            setReceipt({
+              uri: asset.uri,
+              name: asset.fileName || 'receipt.jpg',
+              type: asset.type || 'image/jpeg',
+            });
+        }}
+        onPdf={() => {
+          pickPdf()
+            .then(file => {
+              if (file) setReceipt(file);
+            })
+            .catch(e => say(errorText(e, 'Could not choose a PDF')));
+        }}
+      />
       {datePicker}
     </View>
   );
