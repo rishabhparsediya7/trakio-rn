@@ -6,6 +6,7 @@ import {useAuthorizeNavigation} from '../../navigators/navigators';
 import {useLoad} from '../../hooks/useLoad';
 import api from '../../services/api';
 import {decryptSingleMessage} from '../../features/chat/api/messages';
+import {parseVoiceMessage} from '../../features/chat/voice';
 import {readChatTimes} from '../../features/chat/security/readReceipts';
 import socket from '../../utils/socket';
 import {Header, Loading, Screen, SearchField, T, timeOf} from '../../ui';
@@ -41,6 +42,7 @@ function ChatList() {
               person.lastMessage,
               person.nonce,
             );
+            if (parseVoiceMessage(preview ?? undefined)) preview = 'Voice note';
           } catch {}
         }
         const unread =
@@ -54,7 +56,9 @@ function ChatList() {
   const reload = list.reload;
   useEffect(() => {
     // Socket payloads must not be interpreted as a pull-to-refresh request.
-    const refresh = () => { void reload(); };
+    const refresh = () => {
+      void reload();
+    };
     socket.on('receive-message', refresh);
     socket.on('relationships_changed', refresh);
     return () => {

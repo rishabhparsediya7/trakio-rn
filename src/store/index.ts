@@ -1,6 +1,7 @@
 import {create} from 'zustand';
 import {persist, createJSONStorage} from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import {parseVoiceMessage} from '../features/chat/voice';
 
 const MAX_CACHED_MESSAGES = 50;
 
@@ -52,7 +53,9 @@ export const useChatStore = create<ChatState>()(
             },
             lastMessages: {
               ...state.lastMessages,
-              [friendId]: message.plaintext || message.message,
+              [friendId]: parseVoiceMessage(message.plaintext)
+                ? 'Voice note'
+                : message.plaintext || message.message,
             },
           };
         }),
