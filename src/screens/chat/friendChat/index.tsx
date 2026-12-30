@@ -1,6 +1,7 @@
 import {RouteProp, useRoute} from '@react-navigation/native';
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {
+  Alert,
   FlatList,
   Keyboard,
   KeyboardAvoidingView,
@@ -57,6 +58,12 @@ import {
 } from '../../../services/nativeMedia';
 import {parseVoiceMessage} from '../../../features/chat/voice';
 import {sendVoiceNote} from '../../../features/chat/api/voiceNotes';
+import {
+  getDirectPin,
+  pinDirectMessage,
+  unpinDirectMessage,
+  DirectPin,
+} from '../../../features/chat/api/directPins';
 
 const PAGE = 30;
 const TILE = cookiePath(7, 4);
@@ -139,6 +146,10 @@ const FriendChat = () => {
   const [loadingOlder, setLoadingOlder] = useState(false);
 
   const [draft, setDraft] = useState('');
+  const [reply, setReply] = useState<Message | null>(null);
+  const [options, setOptions] = useState<Message | null>(null);
+  const messageInput = useRef<TextInput>(null);
+  const [pin, setPin] = useState<DirectPin>(null);
   const [sending, setSending] = useState(false);
   const [recording, setRecording] = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(0);
@@ -148,6 +159,29 @@ const FriendChat = () => {
   const [reminded, setReminded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [keyboard, setKeyboard] = useState(false);
+
+  useEffect(() => {
+    if (!canMessage) {
+      setPin(null);
+      return;
+    }
+    let active = true;
+    const refresh = () =>
+      getDirectPin(id)
+        .then(value => {
+          if (active) setPin(value);
+        })
+        .catch(() => {});
+    const changed = (event: {friendId: string}) => {
+      if (event.friendId === id) refresh();
+    };
+    refresh();
+    socket.on('direct-pin-changed', changed);
+    return () => {
+      active = false;
+      socket.off('direct-pin-changed', changed);
+    };
+  }, [id, canMessage]);
 
   useEffect(() => {
     if (!canReadMessages) {
@@ -181,6 +215,14 @@ const FriendChat = () => {
       senderId: string;
       message: string;
       nonce: string;
+      replyToId?: number | null;
+      replyTo?: {
+        id: number;
+        senderId: string | null;
+        message: string;
+        nonce: string;
+        isVoice: boolean;
+      } | null;
     }) => {
       if (payload.senderId !== id) {
         return;
@@ -193,6 +235,13 @@ const FriendChat = () => {
       if (!plaintext) {
         return;
       }
+      const quoted = payload.replyTo
+        ? await decryptReceivedMessage(
+            id,
+            payload.replyTo.message,
+            payload.replyTo.nonce,
+          ).catch(() => null)
+        : null;
       addMessage(id, {
         id: payload.id ?? Date.now(),
         message: payload.message,
@@ -201,6 +250,30 @@ const FriendChat = () => {
         receiver_id: me,
         sender_id: payload.senderId,
         sent_at: new Date().toISOString(),
+        replyToId: payload.replyToId,
+        replyTo:
+          payload.replyTo && quoted
+            ? {
+                id: payload.replyTo.id,
+                senderId: payload.replyTo.senderId,
+                plaintext: quoted,
+                isVoice: payload.replyTo.isVoice || !!parseVoiceMessage(quoted),
+              }
+            : payload.replyToId
+            ? (() => {
+                const target = useChatStore
+                  .getState()
+                  .chats[id]?.find(m => m.id === payload.replyToId);
+                return target
+                  ? {
+                      id: target.id,
+                      senderId: target.sender_id,
+                      plaintext: target.plaintext ?? '',
+                      isVoice: !!parseVoiceMessage(target.plaintext),
+                    }
+                  : null;
+              })()
+            : null,
       });
     };
     socket.on('receive-message', receive);
@@ -330,16 +403,26 @@ const FriendChat = () => {
     }
     setSending(true);
     try {
-      await sendEncryptedMessage(me, id, text);
+      const sentId = await sendEncryptedMessage(me, id, text, reply?.id);
       setDraft(current => (current.trim() === text ? '' : current));
+      setReply(null);
       addMessage(id, {
-        id: Date.now(),
+        id: sentId,
         message: text,
         nonce: '',
         receiver_id: id,
         sender_id: me,
         sent_at: new Date().toISOString(),
         plaintext: text,
+        replyToId: reply?.id,
+        replyTo: reply
+          ? {
+              id: reply.id,
+              senderId: reply.sender_id,
+              plaintext: reply.plaintext ?? '',
+              isVoice: !!parseVoiceMessage(reply.plaintext),
+            }
+          : null,
       });
     } catch (e) {
       say(e instanceof Error ? e.message : 'Could not send the message');
@@ -386,7 +469,16 @@ const FriendChat = () => {
         id,
         audio,
         Math.max(1, recordSeconds),
+        reply?.id,
       );
+      if (reply)
+        sent.replyTo = {
+          id: reply.id,
+          senderId: reply.sender_id,
+          plaintext: reply.plaintext ?? '',
+          isVoice: !!parseVoiceMessage(reply.plaintext),
+        };
+      setReply(null);
       addMessage(id, sent);
     } catch (e) {
       say(errorText(e, 'Could not send the voice note'));
@@ -449,6 +541,32 @@ const FriendChat = () => {
   const loaded = latest.data !== null;
   const empty = loaded && rows.length === 0;
 
+  const reportMessage = (message: Message) =>
+    setReport({
+      person: {id, name: name || 'Person'},
+      message: {
+        text: parseVoiceMessage(message.plaintext)
+          ? 'Voice note'
+          : message.plaintext ?? '',
+        sentAt: message.sent_at,
+        reference: message.nonce,
+      },
+    });
+  const changePin = async (message: Message) => {
+    try {
+      if (pin?.messageId === message.id) await unpinDirectMessage(id);
+      else await pinDirectMessage(id, message.id);
+      setPin(await getDirectPin(id));
+    } catch (e) {
+      say(errorText(e, 'Could not update pin'));
+    }
+  };
+  const beginReply = (message: Message) => {
+    setReply(message);
+    setOptions(null);
+    requestAnimationFrame(() => messageInput.current?.focus());
+  };
+
   return (
     <KeyboardAvoidingView
       style={{flex: 1, backgroundColor: t.bg}}
@@ -501,6 +619,39 @@ const FriendChat = () => {
           </View>
         </Tap>
       </View>
+
+      {pin ? (
+        <Tap
+          accessibilityLabel="Pinned message"
+          onPress={() => {
+            Alert.alert(
+              'Pinned message',
+              pin.isVoice ? 'Voice note' : pin.preview,
+              [
+                {
+                  text: 'Unpin',
+                  onPress: () =>
+                    unpinDirectMessage(id)
+                      .then(() => setPin(null))
+                      .catch(e => say(errorText(e, 'Could not remove pin'))),
+                },
+                {text: 'Close', style: 'cancel'},
+              ],
+            );
+          }}
+          style={{
+            backgroundColor: t.surface,
+            paddingHorizontal: 20,
+            paddingVertical: 10,
+          }}>
+          <T v="labelSemi" color={t.brand}>
+            Pinned message
+          </T>
+          <T v="body" numberOfLines={1}>
+            {pin.isVoice ? 'Voice note' : pin.preview}
+          </T>
+        </Tap>
+      ) : null}
 
       <View style={{flex: 1}}>
         {!loaded && !latest.error ? (
@@ -576,6 +727,7 @@ const FriendChat = () => {
             contentContainerStyle={{paddingHorizontal: 16, paddingVertical: 8}}
             onEndReachedThreshold={0.4}
             onEndReached={loadOlder}
+            onScrollBeginDrag={() => setOptions(null)}
             ListFooterComponent={
               loadingOlder ? (
                 <View style={{paddingVertical: 12}}>
@@ -590,18 +742,47 @@ const FriendChat = () => {
                 <Bubble
                   message={item.message}
                   mine={item.message.sender_id === me}
-                  onReport={() =>
-                    setReport({
-                      person: {id, name: name || 'Person'},
-                      message: {
-                        text: parseVoiceMessage(item.message.plaintext)
-                          ? 'Voice note'
-                          : item.message.plaintext ?? '',
-                        sentAt: item.message.sent_at,
-                        // Not the id: live messages only have a local one.
-                        reference: item.message.nonce,
-                      },
-                    })
+                  onReport={() => reportMessage(item.message)}
+                  onOptions={() =>
+                    setOptions(current =>
+                      current?.id === item.message.id ? null : item.message,
+                    )
+                  }
+                  onSwipeReply={
+                    canMessage && !recording
+                      ? () => beginReply(item.message)
+                      : undefined
+                  }
+                  selected={options?.id === item.message.id}
+                  pinned={pin?.messageId === item.message.id}
+                  onReply={
+                    canMessage ? () => beginReply(item.message) : undefined
+                  }
+                  onPin={
+                    canMessage
+                      ? () => {
+                          void changePin(item.message);
+                          setOptions(null);
+                        }
+                      : undefined
+                  }
+                  onMore={
+                    item.message.sender_id !== me
+                      ? () => {
+                          setOptions(null);
+                          Alert.alert(
+                            'Report message',
+                            'Report this message?',
+                            [
+                              {text: 'Cancel', style: 'cancel'},
+                              {
+                                text: 'Report',
+                                onPress: () => reportMessage(item.message),
+                              },
+                            ],
+                          );
+                        }
+                      : undefined
                   }
                 />
               ) : (
@@ -653,6 +834,22 @@ const FriendChat = () => {
             />
           ) : null}
         </ButtonRow>
+        {reply && !recording ? (
+          <Tap
+            accessibilityLabel="Cancel reply"
+            onPress={() => setReply(null)}
+            style={{backgroundColor: t.surface, padding: 10, borderRadius: 12}}>
+            <T v="labelSemi" color={t.brand}>
+              Replying to {reply.sender_id === me ? 'your message' : first} ·
+              Cancel
+            </T>
+            <T numberOfLines={1}>
+              {parseVoiceMessage(reply.plaintext)
+                ? 'Voice note'
+                : reply.plaintext}
+            </T>
+          </Tap>
+        ) : null}
         {canMessage && recording ? (
           <View style={{flexDirection: 'row', alignItems: 'center', gap: 8}}>
             <View
@@ -711,6 +908,7 @@ const FriendChat = () => {
         ) : canMessage ? (
           <View style={{flexDirection: 'row', alignItems: 'flex-end', gap: 8}}>
             <TextInput
+              ref={messageInput}
               value={draft}
               onChangeText={setDraft}
               placeholder={`Message ${first}`}
