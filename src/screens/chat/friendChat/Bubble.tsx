@@ -1,12 +1,20 @@
-import React from 'react';
-import {Keyboard, Pressable, View, ViewStyle} from 'react-native';
+import React, {useMemo, useRef} from 'react';
+import {
+  Animated,
+  Keyboard,
+  PanResponder,
+  Pressable,
+  View,
+  ViewStyle,
+} from 'react-native';
 import {useTokens} from '../../../providers/ThemeContext';
 import {Message} from '../../../store';
-import {T, toDate} from '../../../ui';
+import {Icon, T, toDate} from '../../../ui';
 import {loadVoiceNote} from '../../../features/chat/api/voiceNotes';
 import {parseVoiceMessage} from '../../../features/chat/voice';
 import {VoicePlayer} from './VoicePlayer';
 import {reportOnHold} from '../../shared/ReportSheet';
+import {MessageActionBar} from './MessageActionBar';
 
 const clock = (iso: string) => {
   const d = toDate(iso);
@@ -22,18 +30,32 @@ export const Bubble = ({
   message,
   mine,
   onReport,
+  onOptions,
+  onSwipeReply,
+  selected = false,
+  pinned = false,
+  onReply,
+  onPin,
+  onMore,
 }: {
   message: Message;
   mine: boolean;
   onReport: () => void;
+  onOptions?: () => void;
+  onSwipeReply?: () => void;
+  selected?: boolean;
+  pinned?: boolean;
+  onReply?: () => void;
+  onPin?: () => void;
+  onMore?: () => void;
 }) => {
   const t = useTokens();
   const [bg, fg] = mine ? [t.brand, t.onBrand] : [t.surface, t.text];
   const voice = parseVoiceMessage(message.plaintext);
   const style: ViewStyle = {
     alignSelf: mine ? 'flex-end' : 'flex-start',
-    maxWidth: '78%',
-    marginVertical: 3,
+    maxWidth: onSwipeReply || selected ? '100%' : '78%',
+    marginVertical: onSwipeReply || selected ? 0 : 3,
     paddingHorizontal: 15,
     paddingTop: 9,
     paddingBottom: 7,
@@ -44,6 +66,20 @@ export const Bubble = ({
   };
   const content = (
     <>
+      {message.replyTo ? (
+        <View
+          style={{
+            borderLeftWidth: 3,
+            borderLeftColor: mine ? t.onBrand : t.brand,
+            paddingLeft: 10,
+            paddingVertical: 3,
+            marginBottom: 8,
+          }}>
+          <T v="labelSemi" color={fg} numberOfLines={1}>
+            {message.replyTo.isVoice ? 'Voice note' : message.replyTo.plaintext}
+          </T>
+        </View>
+      ) : null}
       {voice ? (
         <VoicePlayer
           audio={
@@ -77,14 +113,111 @@ export const Bubble = ({
     </>
   );
   // The list leaves taps to whatever is pressable, so hide the keyboard here.
-  return mine ? (
-    <View style={style}>{content}</View>
-  ) : (
-    <Pressable
-      {...reportOnHold(onReport)}
-      onPress={Keyboard.dismiss}
-      style={style}>
-      {content}
-    </Pressable>
+  const body =
+    mine && !onOptions ? (
+      <View style={style}>{content}</View>
+    ) : (
+      <Pressable
+        {...(onOptions
+          ? {
+              onLongPress: onOptions,
+              accessibilityHint: 'Press and hold for message options',
+              accessibilityActions: [
+                {name: 'options', label: 'Message options'},
+              ],
+              onAccessibilityAction: onOptions,
+            }
+          : reportOnHold(onReport))}
+        onPress={selected ? onOptions : Keyboard.dismiss}
+        style={style}>
+        {content}
+      </Pressable>
+    );
+  if (!onSwipeReply && !selected) return body;
+  return (
+    <SwipeableBubble
+      mine={mine}
+      onReply={onSwipeReply}
+      actions={
+        selected ? (
+          <MessageActionBar
+            pinned={pinned}
+            onReply={onReply}
+            onPin={onPin}
+            onMore={onMore}
+          />
+        ) : null
+      }>
+      {body}
+    </SwipeableBubble>
   );
 };
+
+function SwipeableBubble({
+  mine,
+  onReply,
+  actions,
+  children,
+}: {
+  mine: boolean;
+  onReply?: () => void;
+  actions: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const t = useTokens();
+  const offset = useRef(new Animated.Value(0)).current;
+  const direction = mine ? -1 : 1;
+  const pan = useMemo(() => {
+    if (!onReply) return null;
+    const reset = () =>
+      Animated.spring(offset, {
+        toValue: 0,
+        useNativeDriver: true,
+        speed: 22,
+        bounciness: 4,
+      }).start();
+    return PanResponder.create({
+      onMoveShouldSetPanResponder: (_, gesture) =>
+        gesture.dx * direction > 14 &&
+        Math.abs(gesture.dx) > Math.abs(gesture.dy) * 1.5,
+      onPanResponderMove: (_, gesture) =>
+        offset.setValue(
+          direction * Math.min(72, Math.max(0, gesture.dx * direction)),
+        ),
+      onPanResponderRelease: (_, gesture) => {
+        reset();
+        if (gesture.dx * direction > 54) onReply();
+      },
+      onPanResponderTerminate: reset,
+    });
+  }, [direction, offset, onReply]);
+  return (
+    <View
+      style={{
+        alignSelf: mine ? 'flex-end' : 'flex-start',
+        maxWidth: '78%',
+        marginVertical: 3,
+      }}>
+      {actions}
+      <View>
+        {onReply ? (
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              left: mine ? undefined : 8,
+              right: mine ? 8 : undefined,
+              top: '35%',
+            }}>
+            <Icon name="reply" color={t.brand} size={22} />
+          </View>
+        ) : null}
+        <Animated.View
+          {...(pan?.panHandlers ?? {})}
+          style={{transform: [{translateX: offset}]}}>
+          {children}
+        </Animated.View>
+      </View>
+    </View>
+  );
+}
