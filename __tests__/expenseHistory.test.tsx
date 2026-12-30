@@ -4,6 +4,7 @@ import {act, create, ReactTestRenderer} from 'react-test-renderer';
 import ExpenseDetail from '../src/screens/split/ExpenseDetail';
 import splitApi from '../src/services/splitApi';
 
+jest.mock('react-native-blob-util', () => ({}));
 jest.mock('@react-navigation/native', () => ({
   useRoute: () => ({params: {splitId: 'dinner'}}),
   useFocusEffect: (effect: () => void) =>
