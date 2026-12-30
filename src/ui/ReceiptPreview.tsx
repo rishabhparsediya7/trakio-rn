@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -10,18 +10,10 @@ import {
 import {useTokens} from '../providers/ThemeContext';
 import {Button, Icon, T, Tap} from './index';
 
-export type ReceiptSource = {uri: string; type: string};
-
-async function localPdfPath(uri: string): Promise<string> {
-  if (!/^https?:/i.test(uri)) return uri.replace(/^file:\/\//, '');
-  const {default: blob} = await import('react-native-blob-util');
-  return (
-    await blob.config({fileCache: true, appendExt: 'pdf'}).fetch('GET', uri)
-  ).path();
-}
+import {discardReceiptCopy, downloadReceipt} from '../services/receiptCache';
 
 /** A receipt preview shared by the split editor and expense details. */
-export const ReceiptImagePreview = ({
+const Preview = ({
   visible,
   uri,
   type,
@@ -43,55 +35,63 @@ export const ReceiptImagePreview = ({
   const [page, setPage] = useState(0);
   const [pageUri, setPageUri] = useState('');
   const [error, setError] = useState(false);
+  const report = useRef(onError);
+  report.current = onError;
+
   useEffect(() => {
     if (!visible || !pdf) return;
     let active = true;
-    setPath('');
-    setPageUri('');
-    setPage(0);
-    setPageCount(0);
-    setError(false);
-    if (Platform.OS !== 'android' || !NativeModules.TrakioMedia) {
-      setError(true);
-      return;
-    }
-    localPdfPath(uri)
-      .then(async file => ({
-        file,
-        count: await NativeModules.TrakioMedia.pdfPageCount(file),
-      }))
-      .then(({file, count}) => {
-        if (active) {
-          setPath(file);
-          setPageCount(count);
+    let downloaded: string | undefined;
+    const load = async () => {
+      if (Platform.OS !== 'android' || !NativeModules.TrakioMedia) {
+        throw new Error('PDF viewer unavailable');
+      }
+      if (/^https?:/i.test(uri)) {
+        downloaded = await downloadReceipt(uri);
+        if (!active) {
+          await discardReceiptCopy(downloaded);
+          return;
         }
-      })
-      .catch(() => {
-        if (active) {
-          setError(true);
-          onError?.();
-        }
-      });
+      }
+      const file = downloaded ?? uri.replace(/^file:\/\//, '');
+      const count = await NativeModules.TrakioMedia.pdfPageCount(file);
+      if (active) {
+        setPath(file);
+        setPageCount(count);
+      }
+    };
+    load().catch(() => {
+      if (active) {
+        setError(true);
+        report.current?.();
+      }
+    });
     return () => {
       active = false;
+      if (downloaded) discardReceiptCopy(downloaded);
     };
   }, [visible, pdf, uri]);
+
   useEffect(() => {
     if (!visible || !pdf || !path) return;
     let active = true;
+    let rendered: string | undefined;
     setPageUri('');
     NativeModules.TrakioMedia.renderPdfPage(path, page)
       .then((result: string) => {
+        rendered = result;
         if (active) setPageUri(result);
+        else discardReceiptCopy(result);
       })
       .catch(() => {
         if (active) {
           setError(true);
-          onError?.();
+          report.current?.();
         }
       });
     return () => {
       active = false;
+      if (rendered) discardReceiptCopy(rendered);
     };
   }, [visible, pdf, path, page]);
   return (
@@ -181,3 +181,11 @@ export const ReceiptImagePreview = ({
     </Modal>
   );
 };
+
+// Each open owns its downloads and rendered pages. Never reuse the path
+// of a closed preview, even if the same receipt is opened again.
+export function ReceiptImagePreview(
+  props: React.ComponentProps<typeof Preview>,
+) {
+  return props.visible ? <Preview key={props.uri} {...props} /> : null;
+}

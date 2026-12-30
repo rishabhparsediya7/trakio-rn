@@ -14,6 +14,7 @@ import splitApi, {SplitType} from '../../services/splitApi';
 import {pickPdf, PickedFile} from '../../services/nativeMedia';
 import {MediaPickerSheet} from '../../ui/MediaPickerSheet';
 import {ReceiptImagePreview} from '../../ui/ReceiptPreview';
+import {discardReceiptCopy} from '../../services/receiptCache';
 import {font, type} from '../../theme/type';
 import {
   Avatar,
@@ -116,6 +117,13 @@ const SplitFlow = () => {
     type: string;
   } | null>(null);
   const [receiptPreview, setReceiptPreview] = useState(false);
+  // The editor owns the picked PDF until upload, replacement or dismissal.
+  useEffect(() => {
+    if (receipt?.type !== 'application/pdf') return;
+    return () => {
+      discardReceiptCopy(receipt.uri);
+    };
+  }, [receipt]);
   const [version, setVersion] = useState<number>();
 
   // Start from a group, from people, or from the split being edited.
