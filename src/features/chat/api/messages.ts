@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import api from '../../../services/api';
 import {Message} from '../../../store';
 import socket from '../../../utils/socket';
+import {parseVoiceMessage} from '../voice';
 import {
   decryptMessage,
   encryptMessage,
@@ -31,6 +32,22 @@ export async function fetchAndDecryptChatHistory(
 
     const decryptedMessages: Message[] = (rawMessages || []).map((msg: any) => {
       const plaintext = decryptMessage(msg.message, msg.nonce, theirPub, mySK);
+      const quotedText = msg.replyTo
+        ? decryptMessage(
+            msg.replyTo.message,
+            msg.replyTo.nonce,
+            theirPub,
+            mySK,
+          ) ?? 'Encrypted message'
+        : '';
+      const replyTo = msg.replyTo
+        ? {
+            id: msg.replyTo.id,
+            senderId: msg.replyTo.senderId,
+            plaintext: quotedText,
+            isVoice: msg.replyTo.isVoice || !!parseVoiceMessage(quotedText),
+          }
+        : null;
 
       return {
         id: msg.id,
@@ -42,6 +59,8 @@ export async function fetchAndDecryptChatHistory(
         plaintext:
           plaintext ??
           '[These messages are from before you reinstalled the app and can no longer be decrypted]',
+        replyToId: msg.replyToId,
+        replyTo,
       };
     });
 
@@ -59,7 +78,8 @@ export async function sendEncryptedMessage(
   senderId: string,
   receiverId: string,
   plaintext: string,
-): Promise<void> {
+  replyToId?: number,
+): Promise<number> {
   const mySK = await getMySecretKey();
   const theirPub = await getReceiverPublicKey(receiverId);
   const {cipher, nonce} = encryptMessage(plaintext, theirPub, mySK);
@@ -69,9 +89,13 @@ export async function sendEncryptedMessage(
     receiverId,
     message: cipher,
     nonce,
+    replyToId,
   });
   if (!result?.ok)
     throw new Error(result?.message ?? 'Could not send the message');
+  if (!Number.isSafeInteger(result.id))
+    throw new Error('Message ID unavailable');
+  return result.id;
 }
 
 /**

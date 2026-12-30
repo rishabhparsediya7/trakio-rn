@@ -13,6 +13,13 @@ export type Message = {
   nonce: string;
   sent_at: string;
   plaintext?: string;
+  replyToId?: number | null;
+  replyTo?: {
+    id: number;
+    senderId: string | null;
+    plaintext: string;
+    isVoice?: boolean;
+  } | null;
   // Support for camelCase from backend
   senderId?: string | null;
   receiverId?: string;

@@ -16,6 +16,7 @@ export async function sendVoiceNote(
   receiverId: string,
   audio: string,
   seconds: number,
+  replyToId?: number,
 ): Promise<Message> {
   const [mine, theirs] = await Promise.all([
     getMySecretKey(),
@@ -38,6 +39,7 @@ export async function sendVoiceNote(
     message: cipher,
     nonce,
     audio: Buffer.from(encrypted).toString('base64'),
+    replyToId,
   });
   if (!result?.ok || !Number.isSafeInteger(result.id)) {
     throw new Error('Could not send the voice note');
@@ -50,6 +52,7 @@ export async function sendVoiceNote(
     sender_id: senderId,
     receiver_id: receiverId,
     sent_at: new Date().toISOString(),
+    replyToId,
   };
 }
 
