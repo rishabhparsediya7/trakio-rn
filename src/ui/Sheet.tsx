@@ -23,6 +23,7 @@ type Props = {
   onClose: () => void;
   children: React.ReactNode;
   label?: string;
+  footer?: React.ReactNode;
 };
 
 /** A bottom sheet over a dimmed screen. Tapping outside or Back closes it. */
@@ -43,7 +44,7 @@ export const Sheet = (props: Props) => (
   </Modal>
 );
 
-const SheetBody = ({visible, onClose, children, label}: Props) => {
+const SheetBody = ({visible, onClose, children, footer, label}: Props) => {
   const t = useTokens();
   const insets = useSafeAreaInsets();
   const rise = useRef(new Animated.Value(0)).current;
@@ -80,8 +81,8 @@ const SheetBody = ({visible, onClose, children, label}: Props) => {
     }
   }, [visible, rise]);
 
-  const bottom = keyboard + insets.bottom;
-  const room = (area || height) - bottom - insets.top;
+  const bottom = keyboard || insets.bottom;
+  const room = Math.max(0, (area || height) - bottom - insets.top);
 
   return (
     <KeyboardAvoidingView
@@ -105,8 +106,10 @@ const SheetBody = ({visible, onClose, children, label}: Props) => {
             borderTopRightRadius: 36,
             paddingHorizontal: 24,
             paddingTop: 14,
-            paddingBottom: bottom + (keyboard ? 16 : 30),
+            paddingBottom: keyboard ? 16 : insets.bottom + 30,
             gap: 18,
+            marginBottom: keyboard,
+            maxHeight: room,
             transform: [
               {
                 translateY: rise.interpolate({
@@ -130,14 +133,15 @@ const SheetBody = ({visible, onClose, children, label}: Props) => {
           <ScrollView
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
-            style={{maxHeight: room - 120}}
+            style={{flexShrink: 1}}
             contentContainerStyle={{gap: 18}}>
             {children}
           </ScrollView>
+          {footer}
         </Animated.View>
       </View>
       <SnackOutlet
-        bottom={keyboard ? bottom + 16 : Math.max(insets.bottom, 24) + 16}
+        bottom={keyboard ? keyboard + 16 : Math.max(insets.bottom, 24) + 16}
       />
     </KeyboardAvoidingView>
   );
