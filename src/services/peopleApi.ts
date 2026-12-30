@@ -37,6 +37,8 @@ const peopleApi = {
   updateProfile: (data: {name?: string; phoneNumber?: string}) =>
     api.put('/api/users/update-profile', data),
 
+  removeProfilePhoto: () => api.delete('/api/users/profile-photo'),
+
   /** Deletes your account for good. Shared splits stay, as "Deleted user". */
   deleteAccount: () => api.delete('/api/users/me'),
 };
