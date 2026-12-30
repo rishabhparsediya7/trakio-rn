@@ -53,11 +53,13 @@ function ChatList() {
   }, [user.userId]);
   const reload = list.reload;
   useEffect(() => {
-    socket.on('receive-message', reload);
-    socket.on('relationships_changed', reload);
+    // Socket payloads must not be interpreted as a pull-to-refresh request.
+    const refresh = () => { void reload(); };
+    socket.on('receive-message', refresh);
+    socket.on('relationships_changed', refresh);
     return () => {
-      socket.off('receive-message', reload);
-      socket.off('relationships_changed', reload);
+      socket.off('receive-message', refresh);
+      socket.off('relationships_changed', refresh);
     };
   }, [reload]);
   const q = query.trim().toLowerCase();
