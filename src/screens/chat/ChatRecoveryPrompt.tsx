@@ -193,8 +193,32 @@ export default function ChatRecoveryPrompt({
     : state.kind !== 'recover' || !!entry.trim();
   const secondary = setup && step === 2 ? 'Back' : onSkip ? 'Not now' : null;
 
+  const actions = (
+    <View style={styles.actions}>
+      {secondary ? (
+        <Pressable
+          accessibilityRole="button"
+          disabled={busy}
+          onPress={close}
+          style={[styles.secondary, {backgroundColor: t.brandC}]}>
+          <T v="bodyBold" color={t.onBrandC}>{secondary}</T>
+        </Pressable>
+      ) : null}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{disabled: busy || !valid}}
+        disabled={busy || !valid}
+        onPress={proceed}
+        style={[styles.primary, {backgroundColor: t.brand, opacity: busy || !valid ? 0.55 : 1}]}>
+        <T v="bodyBold" color={t.onBrand}>
+          {busy ? 'Please wait…' : setup ? (step === 1 ? 'Continue' : 'Set PIN') : state.kind === 'error' ? 'Retry' : 'Restore chats'}
+        </T>
+      </Pressable>
+    </View>
+  );
+
   return (
-    <Sheet visible onClose={close} label={title}>
+    <Sheet visible onClose={close} label={title} footer={actions}>
       <View style={styles.heading}>
         <View style={[styles.mark, {backgroundColor: t.brandC}]}>
           <Icon name="lock" color={t.onBrandC} size={25} />
@@ -240,27 +264,6 @@ export default function ChatRecoveryPrompt({
         />
       ) : null}
       {error ? <T color={t.owe} accessibilityRole="alert">{error}</T> : null}
-      <View style={styles.actions}>
-        {secondary ? (
-          <Pressable
-            accessibilityRole="button"
-            disabled={busy}
-            onPress={close}
-            style={[styles.secondary, {backgroundColor: t.brandC}]}>
-            <T v="bodyBold" color={t.onBrandC}>{secondary}</T>
-          </Pressable>
-        ) : null}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{disabled: busy || !valid}}
-          disabled={busy || !valid}
-          onPress={proceed}
-          style={[styles.primary, {backgroundColor: t.brand, opacity: busy || !valid ? 0.55 : 1}]}>
-          <T v="bodyBold" color={t.onBrand}>
-            {busy ? 'Please wait…' : setup ? (step === 1 ? 'Continue' : 'Set PIN') : state.kind === 'error' ? 'Retry' : 'Restore chats'}
-          </T>
-        </Pressable>
-      </View>
     </Sheet>
   );
 }
