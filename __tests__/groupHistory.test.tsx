@@ -41,7 +41,6 @@ jest.mock('../src/providers/AuthProvider', () => ({
 }));
 jest.mock('../src/providers/ThemeContext', () => ({useTokens: () => ({})}));
 jest.mock('../src/utils/fileUtil', () => ({}));
-jest.mock('../src/screens/groups/GroupChat', () => 'Chat');
 jest.mock('../src/screens/shared/NewGroupSheet', () => ({
   NewGroupSheet: 'NewGroupSheet',
 }));
@@ -54,6 +53,8 @@ jest.mock('../src/ui', () => ({
   Card: 'Card',
   SettingRow: 'SettingRow',
   Button: 'Button',
+  ButtonRow: 'ButtonRow',
+  Icon: 'Icon',
   T: 'T',
   SectionLabel: 'SectionLabel',
   Tap: 'Tap',
@@ -103,8 +104,12 @@ test('a left group has no creation or payment controls, even when empty', () => 
   expect(root.findAllByProps({label: 'Split'})).toHaveLength(0);
   expect(root.findAllByProps({label: 'Settle up'})).toHaveLength(0);
   expect(root.findAllByProps({label: 'Add people'})).toHaveLength(0);
-  act(() => root.findByProps({value: 'exp'}).props.onChange('chat'));
-  expect(root.findAllByProps({readOnly: true})).toHaveLength(1);
+});
+
+test.each([mockActive, mockLeft])('a group has no Chat tab', group => {
+  const root = render(<Group />, group);
+  const tabs = root.findByProps({value: 'exp'}).props.options;
+  expect(tabs.map((o: {key: string}) => o.key)).toEqual(['exp', 'bal', 'tot']);
 });
 
 test('former members can export or remove their own history only', async () => {
