@@ -110,7 +110,7 @@ The redesign was made on a design canvas first (Trakio redesign: prototype, ever
 
 ## Release to Google Play
 
-[`.github/workflows/deploy-play.yml`](.github/workflows/deploy-play.yml) builds a signed bundle and APK, and uploads the bundle to the **internal testing** track. Promote it to closed testing or production from the Play Console.
+[`.github/workflows/deploy-play.yml`](.github/workflows/deploy-play.yml) builds a signed bundle and APK, and uploads the bundle to Play. A GitHub release goes to **internal testing** and **closed testing**, where testers get it once Google has reviewed it. A pull request goes to internal testing only. Promote to production from the Play Console.
 
 | To | Do this | Version name |
 | --- | --- | --- |

@@ -1,9 +1,9 @@
 name: Build and deploy Android
 
-# Uploads a signed bundle to the internal testing track when a GitHub release is published
-# or the "deploy:play" label is added to a pull request.
+# Publishing a GitHub release uploads a signed bundle to internal and closed testing.
+# The "deploy:play" label on a pull request uploads to internal testing only.
 # A build-* tag or the "build:android" label only builds; nothing goes to Play.
-# Promote to closed testing or production from the Play Console.
+# Promote to production from the Play Console.
 on:
   release:
     types: [published]
@@ -112,7 +112,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Upload to internal testing
+      - name: Upload to Play testing tracks
         if: env.DEPLOY == 'true'
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
         with:
@@ -120,6 +120,7 @@ jobs:
           packageName: space.trakio.app
           releaseFiles: android/app/build/outputs/bundle/release/app-release.aab
           mappingFile: android/app/build/outputs/mapping/release/mapping.txt
-          track: internal
+          # "alpha" is the API name of the closed testing track. No spaces: the action doesn't trim them.
+          tracks: ${{ github.event_name == 'release' && 'internal,alpha' || 'internal' }}
           # Play only accepts "draft" until the app's first release is published.
           status: ${{ vars.PLAY_RELEASE_STATUS || 'completed' }}
