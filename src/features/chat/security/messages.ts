@@ -17,11 +17,13 @@ export async function getMySecretKey(): Promise<Uint8Array> {
 export async function getReceiverPublicKey(
   userId: string,
 ): Promise<Uint8Array> {
-  const resp = await api.get(`/api/chat/get-user-keys/${userId}`);
+  const resp = await api.get(`/api/chat/get-user-keys/${userId}`, {
+    validateStatus: status => status === 200 || status === 404,
+  });
   const {publicKey: pubB64} = resp.data;
 
   if (!pubB64) {
-    throw new Error(`No public key found for user ${userId}`);
+    throw new Error('Your friend needs to set up secure chats first.');
   }
 
   return naclUtil.decodeBase64(pubB64);

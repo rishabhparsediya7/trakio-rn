@@ -1,26 +1,16 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import nacl from 'tweetnacl';
 import * as naclUtil from 'tweetnacl-util';
-import {fetchChatKeys, saveRecoveryBackup} from '../api/keys';
+import {fetchChatKeys} from '../api/keys';
 import {decryptPassphrase, decryptPrivateKey} from './legacyCrypto';
-import {
-  clearPendingRecoveryKey,
-  clearLegacyDeviceKeyIfMatches,
-  readChatKey,
-  readLegacyDeviceKey,
-  readPendingRecoveryKey,
-  saveChatKey,
-  savePendingRecoveryKey,
-} from './keyStore';
-import {
-  createRecoveryBackup,
-  openRecoveryBackup,
-  RecoveryBackup,
-} from './recovery';
+import {readChatKey, readLegacyDeviceKey, saveChatKey} from './keyStore';
+import {openRecoveryBackup, RecoveryBackup} from './recovery';
 
 export type KeyState =
   | {kind: 'ready'}
-  | {kind: 'save'; code: string}
+  | {kind: 'pin-setup'}
+  | {kind: 'pin-recover'}
+  | {kind: 'pin-change'}
   | {kind: 'recover'}
   | {kind: 'error'};
 
@@ -35,38 +25,23 @@ async function currentUserId() {
   return id;
 }
 
-async function publishBackup(
-  userId: string,
-  publicKey: string,
-  secret: string,
-) {
-  const {code, backup} = createRecoveryBackup(secret);
-  await savePendingRecoveryKey(userId, code);
-  await saveRecoveryBackup(publicKey, backup);
-  await AsyncStorage.removeItem('privateKey');
-  await AsyncStorage.removeItem('passphrase');
-  await AsyncStorage.removeItem('publicKey');
-  await clearLegacyDeviceKeyIfMatches(secret);
-  return {kind: 'save', code} as const;
-}
-
 export async function initializeChatKeys(): Promise<KeyState> {
   const userId = await currentUserId();
   const response = await fetchChatKeys(userId);
-  if (response.status !== 200 && response.status !== 404) {
+  if (response.status !== 200 && response.status !== 404)
     throw new Error('Could not check chat keys');
-  }
   const server = response.status === 200 ? response.data : null;
   let secret = await readChatKey(userId);
   if (secret && server && publicFromPrivate(secret) !== server.publicKey)
     secret = null;
 
-  if (!secret && server && !server.recoveryBackup) {
-    // Old installs stored keys under a shared Keychain entry or in AsyncStorage.
-    for (const candidate of [
-      await readLegacyDeviceKey(),
-      await AsyncStorage.getItem('privateKey'),
-    ]) {
+  if (!server) return {kind: 'pin-setup'};
+  if (server.recoveryBackup?.version === 3)
+    return secret ? {kind: 'ready'} : {kind: 'pin-recover'};
+
+  // Preserve old keys when upgrading an existing account.
+  if (!secret && !server.recoveryBackup) {
+    for (const candidate of [await readLegacyDeviceKey(), await AsyncStorage.getItem('privateKey')]) {
       try {
         if (candidate && publicFromPrivate(candidate) === server.publicKey) {
           secret = candidate;
@@ -75,58 +50,15 @@ export async function initializeChatKeys(): Promise<KeyState> {
       } catch {}
     }
   }
-  if (
-    !secret &&
-    server &&
-    !server.recoveryBackup &&
-    server.cipherText &&
-    server.iv
-  ) {
+  if (!secret && !server.recoveryBackup && server.cipherText && server.iv) {
     const wrapped = JSON.parse(server.encryptedPrivateKey);
-    const passphrase = await decryptPassphrase(
-      server.cipherText,
-      server.iv,
-      userId,
-    );
-    const candidate = await decryptPrivateKey(
-      wrapped.cipherText,
-      wrapped.iv,
-      passphrase,
-    );
+    const passphrase = await decryptPassphrase(server.cipherText, server.iv, userId);
+    const candidate = await decryptPrivateKey(wrapped.cipherText, wrapped.iv, passphrase);
     if (publicFromPrivate(candidate) === server.publicKey) secret = candidate;
   }
-
-  if (secret && server) {
-    await saveChatKey(userId, secret);
-    if (!server.recoveryBackup)
-      return publishBackup(userId, server.publicKey, secret);
-    const pending = await readPendingRecoveryKey(userId);
-    if (pending) {
-      try {
-        if (openRecoveryBackup(server.recoveryBackup, pending) === secret) {
-          return {kind: 'save', code: pending};
-        }
-      } catch {}
-      await clearPendingRecoveryKey(userId);
-    }
-    await AsyncStorage.removeItem('privateKey');
-    await AsyncStorage.removeItem('passphrase');
-    await AsyncStorage.removeItem('publicKey');
-    await clearLegacyDeviceKeyIfMatches(secret);
-    return {kind: 'ready'};
-  }
-  if (server) return {kind: 'recover'};
-
-  if (!secret) {
-    const pair = nacl.box.keyPair();
-    secret = naclUtil.encodeBase64(pair.secretKey);
-  }
-  const publicKey = publicFromPrivate(secret);
-  const {code, backup} = createRecoveryBackup(secret);
-  await savePendingRecoveryKey(userId, code);
+  if (!secret) return {kind: 'recover'};
   await saveChatKey(userId, secret);
-  await saveRecoveryBackup(publicKey, backup);
-  return {kind: 'save', code};
+  return {kind: 'pin-setup'};
 }
 
 export async function restoreChatKeys(code: string): Promise<void> {
@@ -140,18 +72,6 @@ export async function restoreChatKeys(code: string): Promise<void> {
   if (publicFromPrivate(secret) !== data.publicKey)
     throw new Error('Recovery key does not match');
   await saveChatKey(userId, secret);
-}
-
-export async function confirmRecoveryKeySaved() {
-  await clearPendingRecoveryKey(await currentUserId());
-}
-
-export async function renewRecoveryKey(): Promise<string> {
-  const userId = await currentUserId();
-  const secret = await readChatKey(userId);
-  if (!secret) throw new Error('Restore chat keys first');
-  const {code} = await publishBackup(userId, publicFromPrivate(secret), secret);
-  return code;
 }
 
 export async function getChatSecretKey(): Promise<Uint8Array> {
