@@ -9,6 +9,9 @@ import {ReportSheet} from '../src/screens/shared/ReportSheet';
 import friendsApi from '../src/services/friendsApi';
 import groupApi from '../src/services/groupApi';
 
+jest.mock('../src/features/chat/api/voiceNotes', () => ({
+  loadVoiceNote: jest.fn(),
+}));
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (effect: () => void) =>
     require('react').useEffect(effect, [effect]),
