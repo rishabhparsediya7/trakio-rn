@@ -114,7 +114,7 @@ The redesign was made on a design canvas first (Trakio redesign: prototype, ever
 
 | To | Do this | Version name |
 | --- | --- | --- |
-| Deploy a release | Push a tag: `git tag v1.2.0 && git push origin v1.2.0` | `1.2.0` |
+| Deploy a release | [Publish a GitHub release](https://github.com/rishabhparsediya7/trakio-rn/releases/new) with a new tag like `v1.2.0` | `1.2.0` |
 | Deploy a pull request | Add the `deploy:play` label | `pr12-abc1234` |
 | Only build a commit | Push a tag starting with `build-`: `git tag build-login-fix && git push origin build-login-fix` | `build-login-fix` |
 | Only build a pull request | Add the `build:android` label | `pr12-abc1234` |
