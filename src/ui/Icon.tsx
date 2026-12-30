@@ -24,6 +24,9 @@ export const icons = {
   arrow: 'M5 12h14M13 6l6 6-6 6',
   pay: 'M4 12h15M13 6l6 6-6 6',
   chat: 'M5 5h14v10H9l-4 4z',
+  reply: 'M9 8 4 12l5 4M4 12h10a5 5 0 0 1 5 5',
+  pin: 'm8 3 8 8M7 10l7-7 4 4-7 7-4-4zM11 14l-5 7',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
   camera:
     'M4 8h4l2-2.5h4L16 8h4v11H4zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
   image: 'M3 4h18v16H3zM7 9a1 1 0 1 0 2 0 1 1 0 0 0-2 0zM4 18l6-6 4 4 3-3 4 4',
