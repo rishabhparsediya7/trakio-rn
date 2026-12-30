@@ -55,10 +55,8 @@ import {
   stopVoiceRecording,
   cancelVoiceRecording,
 } from '../../../services/nativeMedia';
-import {
-  makeVoiceMessage,
-  parseVoiceMessage,
-} from '../../../features/chat/voice';
+import {parseVoiceMessage} from '../../../features/chat/voice';
+import {sendVoiceNote} from '../../../features/chat/api/voiceNotes';
 
 const PAGE = 30;
 const TILE = cookiePath(7, 4);
@@ -179,6 +177,7 @@ const FriendChat = () => {
       return;
     }
     const receive = async (payload: {
+      id?: number;
       senderId: string;
       message: string;
       nonce: string;
@@ -195,7 +194,7 @@ const FriendChat = () => {
         return;
       }
       addMessage(id, {
-        id: Date.now(),
+        id: payload.id ?? Date.now(),
         message: payload.message,
         nonce: payload.nonce,
         plaintext,
@@ -256,7 +255,7 @@ const FriendChat = () => {
         out.push({key: `e-${x.entry.id}`, kind: 'entry', entry: x.entry});
       } else if (x.message) {
         out.push({
-          key: `m-${x.message.id}-${i}`,
+          key: `m-${x.message.id}`,
           kind: 'message',
           message: x.message,
         });
@@ -382,17 +381,13 @@ const FriendChat = () => {
         say('No sound detected. Check your microphone and record again.');
         return;
       }
-      const text = makeVoiceMessage(audio, Math.max(1, recordSeconds));
-      await sendEncryptedMessage(me, id, text);
-      addMessage(id, {
-        id: Date.now(),
-        message: '',
-        nonce: '',
-        receiver_id: id,
-        sender_id: me,
-        sent_at: new Date().toISOString(),
-        plaintext: text,
-      });
+      const sent = await sendVoiceNote(
+        me,
+        id,
+        audio,
+        Math.max(1, recordSeconds),
+      );
+      addMessage(id, sent);
     } catch (e) {
       say(errorText(e, 'Could not send the voice note'));
     } finally {
