@@ -30,7 +30,14 @@ class TrakioMediaModule(private val context: ReactApplicationContext) : ReactCon
             try {
                 val uri = data.data!!
                 val file = File.createTempFile("receipt-", ".pdf", context.cacheDir)
-                context.contentResolver.openInputStream(uri)!!.use { input -> file.outputStream().use { input.copyTo(it) } }
+                try {
+                    context.contentResolver.openInputStream(uri)!!.use { input ->
+                        file.outputStream().use { input.copyTo(it) }
+                    }
+                } catch (error: Exception) {
+                    file.delete()
+                    throw error
+                }
                 val map = Arguments.createMap()
                 map.putString("uri", "file://${file.absolutePath}")
                 map.putString("name", "receipt.pdf")
@@ -65,12 +72,21 @@ class TrakioMediaModule(private val context: ReactApplicationContext) : ReactCon
                             maxOf(1, (page.height * scale).toInt()),
                             Bitmap.Config.ARGB_8888
                         )
-                        Canvas(bitmap).drawColor(Color.WHITE)
-                        page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                        val output = File(context.cacheDir, "trakio-pdf-${path.hashCode()}-$index.png")
-                        output.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                        bitmap.recycle()
-                        promise.resolve("file://${output.absolutePath}")
+                        // Use a unique path so an old preview cannot delete a reopened page.
+                        val output = File.createTempFile("trakio-pdf-", ".png", context.cacheDir)
+                        try {
+                            Canvas(bitmap).drawColor(Color.WHITE)
+                            page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                            output.outputStream().use {
+                                check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
+                            }
+                            promise.resolve("file://${output.absolutePath}")
+                        } catch (error: Exception) {
+                            output.delete()
+                            throw error
+                        } finally {
+                            bitmap.recycle()
+                        }
                     }
                 }
             }
