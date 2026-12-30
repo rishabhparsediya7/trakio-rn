@@ -1,5 +1,5 @@
 import {useNavigation} from '@react-navigation/native';
-import React, {useState} from 'react';
+import React, {useRef, useState} from 'react';
 import {View} from 'react-native';
 import {useLoad} from '../../hooks/useLoad';
 import {GhostRows} from '../shared/FirstRun';
@@ -14,6 +14,7 @@ import {
   Cookie,
   Header,
   Icon,
+  IconButton,
   Loading,
   Screen,
   T,
@@ -23,6 +24,7 @@ import {
   rupees,
   timeAgo,
   timeOf,
+  useSnack,
 } from '../../ui';
 
 interface InboxItem {
@@ -55,7 +57,10 @@ const Activity = () => {
   const nav = useAuthorizeNavigation();
   const tabs = useNavigation<any>();
   const {user} = useAuth();
+  const say = useSnack();
   const [pages, setPages] = useState(1);
+  const [markingRead, setMarkingRead] = useState(false);
+  const markingRef = useRef(false);
 
   const feed = useLoad(async () => {
     const [logs, inbox] = await Promise.all([
@@ -79,6 +84,37 @@ const Activity = () => {
       d ? {...d, logs: [...d.logs, ...logs], more: logs.length >= 20} : d,
     );
     setPages(next);
+  };
+
+  const markAllRead = async () => {
+    if (markingRef.current) return;
+    markingRef.current = true;
+    setMarkingRead(true);
+    try {
+      const results = await Promise.all([
+        api.patch('/api/notifications/me/read-all').then(
+          () => true,
+          () => false,
+        ),
+        activityApi.markSeen().then(
+          () => true,
+          () => false,
+        ),
+      ]);
+      feed.setData(d =>
+        d
+          ? {
+              ...d,
+              inbox: results[0] ? d.inbox.map(n => ({...n, isRead: true})) : d.inbox,
+              logs: results[1] ? d.logs.map(a => ({...a, isRead: true})) : d.logs,
+            }
+          : d,
+      );
+      say(results.every(Boolean) ? 'All notifications marked as read' : 'Could not mark all notifications as read. Try again.');
+    } finally {
+      markingRef.current = false;
+      setMarkingRead(false);
+    }
   };
 
   const me = (id: string) => id === user.userId;
@@ -181,7 +217,19 @@ const Activity = () => {
       gap={12}
       refreshing={feed.refreshing}
       onRefresh={() => feed.reload(true)}>
-      <Header title="Activity" big onBack={() => nav.goBack()} />
+      <Header
+        title="Activity"
+        big
+        onBack={() => nav.goBack()}
+        right={
+          <IconButton
+            icon="checkAll"
+            label="Mark all notifications as read"
+            tone="ghost"
+            onPress={markingRead ? undefined : markAllRead}
+          />
+        }
+      />
       {!feed.data ? <Loading /> : null}
       {feed.data && rows.length === 0 ? (
         <>

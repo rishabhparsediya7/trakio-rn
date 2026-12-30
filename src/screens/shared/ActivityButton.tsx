@@ -38,7 +38,7 @@ export function ActivityButton() {
         alignItems: 'center',
         justifyContent: 'center',
       }}>
-      <Icon name="activity" color={t.text} size={25} />
+      <Icon name="bell" color={t.text} size={25} />
       {unread > 0 ? (
         <View
           style={{
