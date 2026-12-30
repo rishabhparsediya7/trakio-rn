@@ -26,6 +26,14 @@ export const icons = {
   chat: 'M5 5h14v10H9l-4 4z',
   camera:
     'M4 8h4l2-2.5h4L16 8h4v11H4zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
+  image: 'M3 4h18v16H3zM7 9a1 1 0 1 0 2 0 1 1 0 0 0-2 0zM4 18l6-6 4 4 3-3 4 4',
+  file: 'M6 3h8l5 5v13H6zM14 3v5h5M9 13h6M9 17h6',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6',
+  attachment:
+    'M8 12.5l6.5-6.5a3 3 0 0 1 4.2 4.2l-8.5 8.5a5 5 0 0 1-7.1-7.1l8.6-8.6',
+  mic: 'M9 4a3 3 0 0 1 6 0v8a3 3 0 0 1-6 0zM6 11v1a6 6 0 0 0 12 0v-1M12 18v3M9 21h6',
+  play: 'M8 5l11 7-11 7z',
+  pause: 'M8 5v14M16 5v14',
   sparkle: 'M12 3l2 5.5L19.5 10.5 14 12.5 12 18l-2-5.5L4.5 10.5 10 8.5z',
   // Categories
   food: 'M7 3v8M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 11v10M17 3c-2 1-3 4-3 7h3zM17 10v11',
@@ -79,15 +87,33 @@ export const Icon = ({
 /** The icon for a category, by its name on the server. */
 export const categoryIcon = (name?: string | null): IconName => {
   const n = (name ?? '').toLowerCase();
-  if (n.includes('food')) {return 'food';}
-  if (n.includes('grocer')) {return 'groceries';}
-  if (n.includes('transport')) {return 'transport';}
-  if (n.includes('travel')) {return 'travel';}
-  if (n.includes('rent')) {return 'rent';}
-  if (n.includes('health')) {return 'health';}
-  if (n.includes('bill')) {return 'bills';}
-  if (n.includes('entertain') || n.includes('fun')) {return 'fun';}
-  if (n.includes('shop')) {return 'shopping';}
+  if (n.includes('food')) {
+    return 'food';
+  }
+  if (n.includes('grocer')) {
+    return 'groceries';
+  }
+  if (n.includes('transport')) {
+    return 'transport';
+  }
+  if (n.includes('travel')) {
+    return 'travel';
+  }
+  if (n.includes('rent')) {
+    return 'rent';
+  }
+  if (n.includes('health')) {
+    return 'health';
+  }
+  if (n.includes('bill')) {
+    return 'bills';
+  }
+  if (n.includes('entertain') || n.includes('fun')) {
+    return 'fun';
+  }
+  if (n.includes('shop')) {
+    return 'shopping';
+  }
   return 'other';
 };
 
