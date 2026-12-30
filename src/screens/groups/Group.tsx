@@ -37,9 +37,8 @@ import {
 } from '../../ui';
 import {look} from '../shared/look';
 import {PersonSheet, SheetPerson} from '../shared/PersonSheet';
-import GroupChat from './GroupChat';
 
-type Tab = 'exp' | 'bal' | 'tot' | 'chat';
+type Tab = 'exp' | 'bal' | 'tot';
 
 /** One row of the group's list: an expense or a payment. */
 export const EntryRow = ({
@@ -304,7 +303,6 @@ const Group = () => {
   const alone = g.members.filter(m => m.isMember).length <= 1;
   const L = look(t, net);
   const list = [...(entries.data ?? []), ...more];
-  const chat = tab === 'chat';
 
   const top = (
     <>
@@ -335,7 +333,7 @@ const Group = () => {
             Read-only history through the day you left.
           </T>
         </View>
-      ) : !chat ? (
+      ) : (
         <>
           <View>
             <T v="body" color={t.muted}>
@@ -411,7 +409,7 @@ const Group = () => {
             </Tap>
           </ScrollView>
         </>
-      ) : null}
+      )}
       <Segmented<Tab>
         value={tab}
         onChange={setTab}
@@ -419,27 +417,10 @@ const Group = () => {
           {key: 'exp', label: 'Expenses'},
           {key: 'bal', label: 'Balances'},
           {key: 'tot', label: 'Totals'},
-          {key: 'chat', label: 'Chat'},
         ]}
       />
     </>
   );
-
-  if (chat) {
-    return (
-      <Screen scroll={false} bottomSpace={0}>
-        {top}
-        <View style={{flex: 1, marginHorizontal: -20}}>
-          <GroupChat
-            readOnly={!!g.leftAt}
-            groupId={groupId}
-            groupName={g.name}
-            isEmbedded
-          />
-        </View>
-      </Screen>
-    );
-  }
 
   const openEntry = (e: Entry) =>
     nav.navigate(
