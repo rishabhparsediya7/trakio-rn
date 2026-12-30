@@ -1,12 +1,17 @@
-import {RouteProp} from '@react-navigation/native';
+import {RouteProp, useRoute} from '@react-navigation/native';
 import {createStackNavigator} from '@react-navigation/stack';
-import React from 'react';
+import React, {useEffect} from 'react';
+import {useAuth} from '../providers/AuthProvider';
+import {markChatRead} from '../features/chat/security/readReceipts';
+import socket from '../utils/socket';
 import {StatusBar} from 'react-native';
 import {useTheme} from '../providers/ThemeContext';
 import ExportData from '../screens/action/exportData';
 import UpdatePassword from '../screens/action/updatePassword';
 import QuickAddExpense from '../screens/addExpense/QuickAddExpenseScreen';
 import FriendChatScreen from '../screens/chat/friendChat';
+import ChatAccess from '../screens/chat/ChatAccess';
+import Activity from '../screens/activity/Activity';
 import AddMembers from '../screens/groups/AddMembers';
 import Group from '../screens/groups/Group';
 import GroupSettings from '../screens/groups/GroupSettings';
@@ -41,6 +46,7 @@ export type AuthorizeNavigationStackList = {
   /** An expense by id, or a payment passed whole (payments have no page of their own on the server). */
   ExpenseDetail: {splitId: string} | {payment: Entry};
   Profile: undefined;
+  Activity: undefined;
   BlockedUsers: undefined;
   Money: {tab?: 'over' | 'list' | 'report'} | undefined;
   /** One category in My money; also where a budget reminder leads. */
@@ -59,6 +65,20 @@ export type AuthorizeNavigationProp<
 > = RouteProp<AuthorizeNavigationStackList, RouteName>;
 
 const Stack = createStackNavigator<AuthorizeNavigationStackList>();
+
+const ReadFriendChat = () => {
+  const {params} = useRoute<RouteProp<AuthorizeNavigationStackList, 'FriendChat'>>();
+  const {user} = useAuth();
+  useEffect(() => {
+    const mark = () => {markChatRead(user.userId, params.id).catch(() => {});};
+    mark();
+    const received = (message: {senderId?: string}) => {if (message.senderId === params.id) mark();};
+    socket.on('receive-message', received);
+    return () => {socket.off('receive-message', received);};
+  }, [user.userId, params.id]);
+  return <FriendChatScreen />;
+};
+const ProtectedFriendChat = () => <ChatAccess><ReadFriendChat /></ChatAccess>;
 
 const AuthorizeNavigation = () => {
   const {t} = useTheme();
@@ -106,7 +126,8 @@ const AuthorizeNavigation = () => {
           options={{animation: 'slide_from_bottom'}}
         />
         <Stack.Screen name="BlockedUsers" component={BlockedUsers} />
-        <Stack.Screen name="FriendChat" component={FriendChatScreen} />
+        <Stack.Screen name="FriendChat" component={ProtectedFriendChat} />
+        <Stack.Screen name="Activity" component={Activity} />
         <Stack.Screen name="UpdatePassword" component={UpdatePassword} />
         <Stack.Screen name="ExportData" component={ExportData} />
         <Stack.Screen name="QuickAddExpense" component={QuickAddExpense} />

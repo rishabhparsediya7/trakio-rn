@@ -58,6 +58,6 @@ function route(d: Record<string, string>) {
     nav.navigate('FriendChat', {id: d.senderId});
   } else if (d.type?.startsWith('expense_')) {
     // Older notifications have no stable expense ID.
-    nav.navigate('Tabs', {screen: 'Activity'});
+    nav.navigate('Activity');
   }
 }

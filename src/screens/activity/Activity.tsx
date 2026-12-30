@@ -156,8 +156,9 @@ const Activity = () => {
       nav.navigate('ExpenseDetail', {splitId: data.splitExpenseId});
     } else if (data.groupId) {
       nav.navigate('Group', {groupId: data.groupId});
-    } else if (n.type.startsWith('splink') || n.type === 'reminder') {
-      tabs.navigate('Friends');
+    } else if (n.type.startsWith('splink') || n.type === 'reminder' || n.type === 'chat_message') {
+      if (data.senderId && n.type === 'chat_message') nav.navigate('FriendChat', {id: data.senderId});
+      else tabs.navigate('Tabs', {screen: 'Friends'});
     }
   };
 
@@ -180,7 +181,7 @@ const Activity = () => {
       gap={12}
       refreshing={feed.refreshing}
       onRefresh={() => feed.reload(true)}>
-      <Header title="Activity" big />
+      <Header title="Activity" big onBack={() => nav.goBack()} />
       {!feed.data ? <Loading /> : null}
       {feed.data && rows.length === 0 ? (
         <>
