@@ -3,6 +3,7 @@ import {Keyboard, Pressable, View, ViewStyle} from 'react-native';
 import {useTokens} from '../../../providers/ThemeContext';
 import {Message} from '../../../store';
 import {T, toDate} from '../../../ui';
+import {loadVoiceNote} from '../../../features/chat/api/voiceNotes';
 import {parseVoiceMessage} from '../../../features/chat/voice';
 import {VoicePlayer} from './VoicePlayer';
 import {reportOnHold} from '../../shared/ReportSheet';
@@ -44,7 +45,19 @@ export const Bubble = ({
   const content = (
     <>
       {voice ? (
-        <VoicePlayer audio={voice.audio} seconds={voice.seconds} color={fg} />
+        <VoicePlayer
+          audio={
+            voice.kind === 'inline'
+              ? voice.audio
+              : async () => {
+                  const peer = mine ? message.receiver_id : message.sender_id;
+                  if (!peer) throw new Error('Sender unavailable');
+                  return loadVoiceNote(message.id, peer, voice.audioNonce);
+                }
+          }
+          seconds={voice.seconds}
+          color={fg}
+        />
       ) : (
         <T v="body" color={fg}>
           {message.plaintext ?? ''}
