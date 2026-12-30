@@ -3,7 +3,7 @@ import React, {useEffect, useState} from 'react';
 import {Linking, TextInput, View} from 'react-native';
 import {launchImageLibrary} from 'react-native-image-picker';
 import {LEGAL_URLS} from '../../constants/legal';
-import {renewRecoveryKey, KeyState} from '../../features/chat/security/keys';
+import {initializeChatKeys, KeyState} from '../../features/chat/security/keys';
 import {removeChatKey} from '../../features/chat/security/keyStore';
 import {errorText, useLoad} from '../../hooks/useLoad';
 import {useAuthorizeNavigation} from '../../navigators/navigators';
@@ -272,22 +272,16 @@ const Profile = () => {
         />
         <SettingRow
           first={false}
-          title="New chat recovery key"
-          hint="Replace a lost recovery key"
+          title="Chat recovery PIN"
+          hint="Set or change your PIN"
           onPress={async () => {
             try {
-              const code = await renewRecoveryKey();
-              setRecoveryState({kind: 'save', code});
+              const state = await initializeChatKeys();
+              setRecoveryState(state.kind === 'ready' ? {kind: 'pin-change'} : state);
             } catch (e) {
-              say(errorText(e, 'Could not create recovery key'));
+              say(errorText(e, 'Could not check chat recovery'));
             }
           }}
-        />
-        <SettingRow
-          first={false}
-          title="Restore chats"
-          hint="Enter a saved recovery key"
-          onPress={() => setRecoveryState({kind: 'recover'})}
         />
         <SettingRow
           first={false}
@@ -360,7 +354,11 @@ const Profile = () => {
       </Sheet>
       <ChatRecoveryPrompt
         state={recoveryState}
-        onDone={() => setRecoveryState(null)}
+        onDone={() => {
+          initializeChatKeys().then(state => setRecoveryState(state.kind === 'ready' ? null : state))
+            .catch(() => setRecoveryState({kind: 'error'}));
+        }}
+        onRetry={() => setRecoveryState(null)}
         onSkip={() => setRecoveryState(null)}
       />
     </Screen>

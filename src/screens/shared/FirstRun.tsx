@@ -21,11 +21,13 @@ const STEPS = [
  */
 export const FirstRunHome = ({
   name,
+  settled = false,
   onSplit,
   onGroup,
   onFriend,
 }: {
   name: string;
+  settled?: boolean;
   onSplit: () => void;
   onGroup: () => void;
   onFriend: () => void;
@@ -83,9 +85,9 @@ export const FirstRunHome = ({
     <>
       <View style={{paddingTop: 6, gap: 4}}>
         <T v="body" color={t.muted}>
-          Hi {name}, welcome to Trakio
+          {settled ? 'Nobody owes anybody' : `Hi ${name}, welcome to Trakio`}
         </T>
-        <T v="h1">Split a bill.{'\n'}We do the maths.</T>
+        <T v="h1">{settled ? 'All settled up' : <>Split a bill.{'\n'}We do the maths.</>}</T>
       </View>
       <View style={{width: 350 * scale, height: 300 * scale, marginTop: 8}}>
         {starters.map((s, i) => {

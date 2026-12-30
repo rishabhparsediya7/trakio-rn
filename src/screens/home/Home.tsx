@@ -27,6 +27,7 @@ import {
 import {font} from '../../theme/type';
 import {look} from '../shared/look';
 import {AddFriendSheet} from '../shared/AddFriendSheet';
+import {ActivityButton} from '../shared/ActivityButton';
 import {FirstRunHome} from '../shared/FirstRun';
 import {NewGroupSheet} from '../shared/NewGroupSheet';
 import {PersonSheet, SheetPerson} from '../shared/PersonSheet';
@@ -161,6 +162,8 @@ const Home = () => {
           height: 48,
         }}>
         <T style={[font.display, {fontSize: 20}]}>trakio</T>
+        <View style={{flexDirection: 'row', alignItems: 'center', gap: 12}}>
+        <ActivityButton />
         <Tap
           accessibilityLabel="Your profile"
           onPress={() => nav.navigate('Profile')}>
@@ -174,6 +177,7 @@ const Home = () => {
             textSize={14}
           />
         </Tap>
+        </View>
       </View>
 
       {!!people.data?.pendingInvitations && (
@@ -185,8 +189,9 @@ const Home = () => {
           />
         </View>
       )}
-      {newbie ? (
+      {newbie || (people.data && withBalance.length === 0) ? (
         <FirstRunHome
+          settled={!newbie}
           name={firstName(user.name || 'there')}
           onSplit={() => nav.navigate('NewSplit')}
           onGroup={() => setCreating(true)}
