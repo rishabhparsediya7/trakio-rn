@@ -1,3 +1,5 @@
+import NotificationPolicy from './NotificationPolicy';
+import NotificationCategories from './NotificationCategories';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, {useEffect, useState} from 'react';
 import {Linking, TextInput, View} from 'react-native';
@@ -9,6 +11,7 @@ import {useAuthorizeNavigation} from '../../navigators/navigators';
 import {useAuth} from '../../providers/AuthProvider';
 import {ThemePreference, useTheme} from '../../providers/ThemeContext';
 import moneyApi from '../../services/moneyApi';
+import api from '../../services/api';
 import {
   registerForNotifications,
   unregisterNotifications,
@@ -46,6 +49,12 @@ const Profile = () => {
   const [photoPicker, setPhotoPicker] = useState(false);
   const [name, setName] = useState(user.name ?? '');
   const [notify, setNotify] = useState(true);
+  const [channels, setChannels] = useState<{
+    in_app: boolean;
+    push: boolean;
+    email: boolean;
+  } | null>(null);
+  const [savingChannel, setSavingChannel] = useState(false);
   const [askOut, setAskOut] = useState(false);
   const [askDelete, setAskDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -55,10 +64,18 @@ const Profile = () => {
   const money = useLoad(() => moneyApi.summary());
 
   useEffect(() => {
+    api
+      .get('/api/notifications/preferences')
+      .then(response => setChannels(response.data.data))
+      .catch(() =>
+        say(
+          'Could not load notification preferences. Reopen Profile to retry.',
+        ),
+      );
     AsyncStorage.getItem('notificationsOff').then(off =>
       setNotify(off !== 'true'),
     );
-  }, []);
+  }, [say]);
 
   const shownName = me.data?.name || user.name || '';
   const email = me.data?.email || user.email;
@@ -112,6 +129,26 @@ const Profile = () => {
     } else {
       await AsyncStorage.setItem('notificationsOff', 'true');
       unregisterNotifications(user.userId);
+    }
+  };
+
+  const toggleChannel = async (channel: 'in_app' | 'push' | 'email') => {
+    if (!channels || savingChannel) return;
+    setSavingChannel(true);
+    try {
+      const response = await api.patch('/api/notifications/preferences', {
+        [channel]: !channels[channel],
+      });
+      setChannels(response.data.data);
+      if (channel === 'push' && response.data.data.push) {
+        await AsyncStorage.removeItem('notificationsOff');
+        setNotify(true);
+        await registerForNotifications(user.userId);
+      }
+    } catch (e) {
+      say(errorText(e, 'Could not save notification preferences'));
+    } finally {
+      setSavingChannel(false);
     }
   };
 
@@ -290,11 +327,39 @@ const Profile = () => {
         />
         <SettingRow
           first={false}
-          title="Notifications"
-          hint="Splits, payments, reminders"
+          title="Notifications on this device"
+          hint="Requires notification permission"
           toggle={notify}
           onPress={toggleNotify}
         />
+        {channels
+          ? (['in_app', 'push', 'email'] as const).map(channel => (
+              <SettingRow
+                key={channel}
+                first={false}
+                title={
+                  {
+                    in_app: 'In-app notifications',
+                    push: 'Push notifications',
+                    email: 'Email notifications',
+                  }[channel]
+                }
+                hint={
+                  savingChannel
+                    ? 'Saving…'
+                    : channel === 'email'
+                    ? 'Account-wide alerts to your verified email. Security codes always arrive.'
+                    : channel === 'in_app'
+                    ? 'New inbox alerts. Activity history stays available.'
+                    : 'Account-wide preference for all your devices'
+                }
+                toggle={channels[channel]}
+                onPress={() => toggleChannel(channel)}
+              />
+            ))
+          : null}
+        <NotificationPolicy />
+        {channels && <NotificationCategories global={channels} />}
         {usesPassword ? (
           <SettingRow
             first={false}
